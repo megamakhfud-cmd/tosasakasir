@@ -4,9 +4,9 @@ Pakai HP Android dengan Chrome. Centang tiap langkah. Kalau ada yang tidak sesua
 
 ## A. Pasang aplikasi (perlu internet)
 1. ☐ Buka Chrome, ketik `https://megamakhfud-cmd.github.io/tosasakasir/`
-2. ☐ Aplikasi terbuka, header **merah**, latar **hijau laut**.
+2. ☐ Aplikasi terbuka, header **hitam**, latar **krem**.
 3. ☐ Menu titik tiga (⋮) → **Tambahkan ke layar utama / Instal aplikasi**.
-4. ☐ Ikon **TK** (kotak merah, latar hijau laut) muncul di layar utama. (Kalau masih ikon lama: hapus ikon, pasang lagi.)
+4. ☐ Ikon **TK** (kotak hitam berhuruf emas, latar krem) muncul di layar utama. (Kalau masih ikon lama: hapus ikon, pasang lagi.)
 5. ☐ Buka dari ikon. Aplikasi layar penuh, tanpa kolom alamat.
 
 ## B. Jalan tanpa sinyal
@@ -22,7 +22,7 @@ Pakai HP Android dengan Chrome. Centang tiap langkah. Kalau ada yang tidak sesua
 
 ## D. Jual dan scan
 13. ☐ **Jual** → scan barcode barang tadi. Barang masuk keranjang, HP berbunyi.
-14. ☐ Di bar bawah muncul total, tombol **Batal** (merah) dan **Bayar** (hijau).
+14. ☐ Di bar bawah muncul total, tombol **Batal** (hitam) dan **Bayar** (emas).
 15. ☐ Ketuk tulisan "N item · lihat" → isi keranjang terbuka. Ubah jumlah dan satuan, harga ikut berganti.
 16. ☐ Tekan **Batal** → ada konfirmasi. Pilih Ya → keranjang kosong.
 17. ☐ Isi keranjang lagi, tekan **Bayar** → isi uang diterima → kembalian benar.
@@ -89,7 +89,7 @@ Pakai HP Android dengan Chrome. Centang tiap langkah. Kalau ada yang tidak sesua
 60. ☐ Kembali ke aplikasi → langkah ②: hasil tertempel dan barang cocok.
 
 ## N. Tampilan
-61. ☐ Warna: header dan kotak ringkasan Beranda merah polos, latar hijau laut, menu aktif dan tombol Jual hijau.
+61. ☐ Warna: header dan kotak ringkasan Beranda hitam polos, latar krem, tombol Transaksi dan Bayar emas.
 62. ☐ Tulisan terbaca jelas di tempat terang (misalnya di depan toko). Catat kalau ada yang sulit dibaca.
 63. ☐ Tidak ada layar yang terpotong atau tombol yang sulit ditekan dengan satu jari.
 

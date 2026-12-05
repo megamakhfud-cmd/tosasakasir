@@ -8,10 +8,10 @@ Daftar uji lengkap (65 langkah, kotak centang): https://megamakhfud-cmd.github.i
 2. Tunggu halaman tampil penuh ("Tosasa Kasir" terlihat di atas).
 3. Titik tiga **⋮** di pojok kanan atas → **Instal aplikasi** atau **Tambahkan ke layar utama**. (Jangan tekan Download/Unduh.)
 4. Tekan **Instal** atau **Tambahkan**.
-5. Ikon **TK** (kotak merah, latar hijau laut) muncul di layar utama. Buka aplikasi dari ikon itu.
+5. Ikon **TK** (kotak hitam berhuruf emas, latar krem) muncul di layar utama. Buka aplikasi dari ikon itu.
 
 ## Bagian 1: pasang dan uji tanpa sinyal
-1. Header harus merah, latar hijau laut.
+1. Header harus hitam, latar krem.
 2. Ikon TK muncul di layar utama.
 3. Buka dari ikon TK: layar penuh, tanpa kolom alamat.
 4. Tunggu Beranda tampil, lalu tutup aplikasinya.
@@ -27,7 +27,7 @@ Siapkan satu produk yang punya barcode.
 
 **Jual dan scan**
 3. Menu **Jual** → tekan **📷** di samping kotak pencarian → scan barcode produk yang sama. Barang masuk keranjang dan HP berbunyi.
-4. Di bawah layar ada total dan tombol **Batal** (merah) dan **Bayar** (hijau).
+4. Di bawah layar ada total dan tombol **Batal** (hitam) dan **Bayar** (emas).
 5. Tekan **"N item · lihat ›"** → ubah jumlah dan ganti satuan (pcs, pak, dus). Harga ikut berganti.
 6. Tekan **Batal** → pilih **Ya, batalkan** → keranjang kosong.
 7. Isi keranjang lagi → **Bayar** → ketik uang diterima → cek kembalian → **Simpan penjualan**.
