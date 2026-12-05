@@ -181,6 +181,10 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 .cbinfo b{font-size:20px;color:var(--ink)}
 .cb2 .btn{min-height:50px;padding:8px 16px}
 .cb2 .btn.red{background:#111;border-color:#111;color:#fff}
+.hl{display:flex;align-items:center;gap:8px;min-width:0}
+#back{flex:none;border:1.5px solid #FFCB3D;background:transparent;color:#FFCB3D;border-radius:99px;font-size:14px;font-weight:700;padding:7px 12px;min-height:38px;white-space:nowrap}
+#back[hidden]{display:none}
+#top:has(#back:not([hidden])) .brandk{display:none}
 .brand{color:#FFCB3D;display:flex;align-items:flex-end;gap:7px}.brandk{font:700 9px/1 Arial,sans-serif;letter-spacing:3px;color:#F3EEE3;padding-bottom:5px}
 .hero>span{color:#FFCB3D}
 .hero small{color:#FFCB3D}

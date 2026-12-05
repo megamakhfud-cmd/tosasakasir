@@ -7,11 +7,13 @@ function toast(msg, ms = 2600) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
 }
+const MODALS = []; // jendela yang sedang terbuka, untuk tombol Kembali HP
 function modal(html, o = {}) {
   const w = document.createElement('div'); w.className = 'overlay';
   w.innerHTML = `<div class="sheet">${html}</div>`;
   $('#modalRoot').appendChild(w);
-  const close = () => { if (!w.isConnected) return; w.remove(); o.onClose && o.onClose(); };
+  const close = () => { if (!w.isConnected) return; w.remove(); const i = MODALS.indexOf(close); if (i >= 0) MODALS.splice(i, 1); o.onClose && o.onClose(); };
+  MODALS.push(close);
   w.addEventListener('mousedown', e => { if (e.target === w && !o.sticky) close(); });
   o.onMount && o.onMount(w.firstElementChild, close);
   return close;
@@ -83,6 +85,7 @@ function go(tab) { TAB = tab; render(); window.scrollTo(0, 0); }
 function render() {
   $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB));
   $('#gear').classList.toggle('on', TAB === 'lainnya');
+  $('#back').hidden = TAB === 'beranda';
   ({ beranda: viewBeranda, jual: viewJual, masuk: viewMasuk, stok: viewStok, barang: viewBarang, lainnya: viewLainnya, laporan: viewLaporan, tren: viewTren, opname: viewOpname, kasbon: viewKasbon, retur: viewRetur, hutang: viewHutang })[TAB]();
   updateChip();
 }
@@ -677,6 +680,19 @@ async function boot() {
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input[type=number]')) e.target.blur(); });
   if (S.meta.pin) { $('#view').innerHTML = ''; await showLock(); }
   render();
+  $('#back').onclick = () => { if (MODALS.length) MODALS[MODALS.length - 1](); go('beranda'); };
+  // Tombol Kembali di HP: tutup jendela dulu, lalu kembali ke Beranda; keluar hanya kalau ditekan dua kali di Beranda
+  history.replaceState({ base: 1 }, ''); history.pushState({ guard: 1 }, '');
+  let armed = false;
+  window.addEventListener('popstate', () => {
+    if (!history.state || !history.state.base) return;
+    if (armed) { armed = false; history.back(); return; } // kedua kali di Beranda: keluar
+    if (document.querySelector('.lockscr')) { history.pushState({ guard: 1 }, ''); return; }
+    if (MODALS.length) { MODALS[MODALS.length - 1](); history.pushState({ guard: 1 }, ''); return; }
+    history.pushState({ guard: 1 }, '');
+    if (TAB !== 'beranda') { go('beranda'); return; }
+    armed = true; toast('Tekan Kembali sekali lagi untuk keluar dari aplikasi.', 2200); setTimeout(() => { armed = false; }, 2300);
+  });
   try { navigator.storage?.persist && navigator.storage.persist(); } catch (e) { }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const had = !!navigator.serviceWorker.controller; // ada versi lama yang sedang dipakai?
