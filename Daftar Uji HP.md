@@ -93,6 +93,14 @@ Pakai HP Android dengan Chrome. Centang tiap langkah. Kalau ada yang tidak sesua
 62. ☐ Tulisan terbaca jelas di tempat terang (misalnya di depan toko). Catat kalau ada yang sulit dibaca.
 63. ☐ Tidak ada layar yang terpotong atau tombol yang sulit ditekan dengan satu jari.
 
+## P. Harga pak/dus, barcode otomatis, pencarian (baru v27)
+66. ☐ **Lainnya → Info** menampilkan **versi v27**.
+67. ☐ Barang **Indomilk Putih Saset**: ecer 2000, pak isi 6 harga **9000** (manual). Di Jual, satuan pak = 9000.
+68. ☐ **Indomie Goreng**: ecer 4000, pak isi 3 harga **10000**. Ubah harga pak jadi 10500: di Jual ikut berubah.
+69. ☐ Barang **tanpa barcode** (Beras Lele 5 kg): simpan dengan barcode kosong → muncul **barcode otomatis** (berawalan 29).
+70. ☐ **Ubah barang → 🖨️ Label cetak**, lalu scan kodenya di Jual: barang masuk keranjang.
+71. ☐ Di Jual ketik **beras lele 5kg**: Beras Lele 5 kg muncul.
+
 ## O. Hapus data uji *(setelah selesai)*
 64. ☐ Kalau mau mulai bersih untuk toko sungguhan: **Lainnya** → hapus semua data. Ingat dulu PIN-nya.
 65. ☐ Setelah hapus semua data, pasang ulang **QRIS toko** (ikut terhapus).
