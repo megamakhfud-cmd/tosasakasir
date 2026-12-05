@@ -93,9 +93,10 @@ function updateChip() {
   const b = $('#banner'); const last = S.meta.lastBackup;
   const hasData = S.items.size > 0 && (S.sales.length > 0 || S.evBy.size > 0);
   const days = last ? Math.floor((Date.now() - last) / 864e5) : null;
-  if (hasData && (days === null || days >= 7)) {
+  const baru = unbackedSales();
+  if (hasData && (days === null || days >= 7 || (days >= 1 && baru > 0))) {
     b.hidden = false;
-    b.textContent = days === null ? '⚠️ Data belum pernah dicadangkan. Ketuk di sini untuk mencadangkan.' : `⚠️ Terakhir dicadangkan ${days} hari lalu. Ketuk di sini untuk mencadangkan.`;
+    b.textContent = days === null ? '⚠️ Data belum pernah dicadangkan. Ketuk di sini untuk mencadangkan sekarang.' : `⚠️ ${baru ? baru + ' penjualan belum dicadangkan' : 'Terakhir dicadangkan ' + days + ' hari lalu'}. Ketuk di sini untuk mencadangkan sekarang.`;
   } else b.hidden = true;
 }
 
@@ -563,8 +564,13 @@ function viewLainnya() {
 
     <div class="sec">Cadangan data</div>
     <p class="muted">Data tersimpan di HP ini. Cadangkan rutin (minimal seminggu sekali) supaya aman kalau HP rusak, hilang, atau data browser terhapus. Terakhir: <b>${last ? fmtTime(last) : 'belum pernah'}</b></p>
-    <button class="btn pri full" id="bk">⬇️ Unduh cadangan</button>
+    <button class="btn pri full" id="bk">📤 Cadangkan sekarang (kirim ke WhatsApp / Drive)</button>
+    <p class="muted" style="margin:6px 0 0">Lembar bagikan HP terbuka. Pilih <b>Drive</b>, atau kirim ke <b>WhatsApp sendiri</b> / email sendiri, supaya file ada di luar HP ini.</p>
     <label>Pulihkan dari file cadangan</label><input id="rs" type="file" accept=".json,application/json">
+
+    <div class="sec">Keamanan</div>
+    <p class="muted">${S.meta.pin ? '🔒 PIN aktif.' : 'Belum ada PIN. Siapa pun yang memegang HP bisa membuka data toko.'}</p>
+    <button class="btn ghost full" id="pin">${S.meta.pin ? '🔒 Ubah / matikan PIN' : '🔒 Pasang PIN'}</button>
 
     <div class="sec">Impor barang dari file</div>
     <p class="muted">Isi daftar barang di Excel/Google Sheets (simpan sebagai CSV), lalu pilih file-nya di sini. Barang dengan barcode atau nama yang sama akan diperbarui.</p>
@@ -584,7 +590,8 @@ function viewLainnya() {
     await voidSale(s); toast('Penjualan dibatalkan, stok dikembalikan.'); viewLainnya();
   });
   $('#close').onclick = tutupDialog;
-  $('#bk').onclick = async () => { try { const r = await exportBackup(); toast(`Cadangan diunduh (${r.items} barang, ${r.sales} penjualan). Simpan file-nya di tempat aman.`, 5000); updateChip(); viewLainnya(); } catch (e) { toast('Gagal: ' + e.message, 5000); } };
+  $('#bk').onclick = backupNow;
+  $('#pin').onclick = pinDialog;
   $('#rs').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     if (!(await ask('Pulihkan dari "' + f.name + '"? Semua data di HP ini akan diganti.', 'Pulihkan', true))) { e.target.value = ''; return; }
@@ -625,10 +632,10 @@ async function boot() {
   catch (e) { $('#view').innerHTML = '<div class="empty">Penyimpanan di HP ini tidak bisa dibuka.<br>Coba tutup mode penyamaran / private, lalu buka lagi.<br><small>' + esc(e.message || e) + '</small></div>'; return; }
   $$('#nav button').forEach(b => b.onclick = () => go(b.dataset.tab));
   $('#gear').onclick = () => go('lainnya');
-  $('#banner').onclick = () => go('lainnya');
+  $('#banner').onclick = () => backupNow();
   window.addEventListener('online', updateChip); window.addEventListener('offline', updateChip);
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input[type=number]')) e.target.blur(); });
-  if (S.items.size === 0 && !S.meta.welcomed) { /* kosong: tampilkan sambutan di Jual */ }
+  if (S.meta.pin) { $('#view').innerHTML = ''; await showLock(); }
   render();
   try { navigator.storage?.persist && navigator.storage.persist(); } catch (e) { }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });

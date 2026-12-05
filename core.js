@@ -180,17 +180,27 @@ async function voidSale(sale) {
 const salesToday = () => { const t0 = new Date(todayStr() + 'T00:00:00').getTime(); return S.sales.filter(s => !s.void && s.ts >= t0); };
 
 /* ---------- Cadangan ---------- */
-async function exportBackup() {
+async function exportBackup(opt = {}) {
   const [items, events, sales, meta] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta')]);
-  const data = { app: 'notajadi', version: 2, exportedAt: new Date().toISOString(), items, events, sales, meta: meta.filter(m => m.key !== 'lastBackup') };
+  const data = { app: 'notajadi', version: 2, exportedAt: new Date().toISOString(), items, events, sales, meta: meta.filter(m => !['lastBackup', 'pin', 'pinMin', 'opname'].includes(m.key)) };
+  const name = 'cadangan-nota-jadi-' + todayStr() + '.json';
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'cadangan-nota-jadi-' + todayStr() + '.json';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  let shared = false;
+  if (opt.share && navigator.canShare) { // lembar bagikan HP: kirim ke WhatsApp / Drive / email
+    const file = new File([blob], name, { type: 'application/json' });
+    if (navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Cadangan Nota Jadi', text: 'Cadangan data Nota Jadi ' + todayStr() }); shared = true; }
+      catch (e) { if (e && e.name === 'AbortError') return { cancelled: true }; }
+    }
+  }
+  if (!shared) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
   await setMeta('lastBackup', Date.now());
-  return { items: items.length, events: events.length, sales: sales.length };
+  return { items: items.length, events: events.length, sales: sales.length, shared };
 }
 async function importBackup(text) {
   const d = JSON.parse(text);
@@ -207,7 +217,7 @@ async function importBackup(text) {
 }
 async function wipeAll() {
   await commit([{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true },
-    { s: 'meta', del: 'trend' }, { s: 'meta', del: 'closed' }, { s: 'meta', del: 'lastClose' }, { s: 'meta', del: 'opname' }, { s: 'meta', del: 'opnameLast' }]);
+    { s: 'meta', del: 'trend' }, { s: 'meta', del: 'closed' }, { s: 'meta', del: 'lastClose' }, { s: 'meta', del: 'opname' }, { s: 'meta', del: 'opnameLast' }, { s: 'meta', del: 'pin' }, { s: 'meta', del: 'pinMin' }]);
   await loadAll();
 }
 
