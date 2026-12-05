@@ -45,7 +45,11 @@ function parseDateAny(s) {
 const S = {
   items: new Map(), list: [], bc: new Map(), evBy: new Map(), stock: new Map(),
   sales: [], meta: {}, cart: [], masuk: null,
+  cust: new Map(), ledger: [], // kasbon: pelanggan dan buku utang/bayar
 };
+// saldo kasbon pelanggan = total utang - total bayar
+const custBal = id => S.ledger.reduce((s, e) => (e.custId === id ? s + (e.type === 'UTANG' ? e.amount : -e.amount) : s), 0);
+const totalPiutang = () => { let t = 0; for (const e of S.ledger) t += e.type === 'UTANG' ? e.amount : -e.amount; return t; };
 
 /* ---------- Hitung stok (FEFO) ----------
    Yang disimpan adalah KEJADIAN (masuk, jual, hitung ulang), bukan angka stok akhir.
@@ -113,7 +117,8 @@ function reindex() {
   S.list.sort((a, b) => a.it.name.localeCompare(b.it.name, 'id'));
 }
 async function loadAll() {
-  const [items, events, sales, meta] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta')]);
+  const [items, events, sales, meta, custs, ledger] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta'), getAll('customers'), getAll('ledger')]);
+  S.cust = new Map(custs.map(c => [c.id, c])); S.ledger = ledger.sort((a, b) => a.ts - b.ts);
   S.items = new Map(items.map(i => [i.id, i]));
   S.evBy = new Map();
   for (const e of events) { if (!S.evBy.has(e.itemId)) S.evBy.set(e.itemId, []); S.evBy.get(e.itemId).push(e); }
@@ -155,17 +160,23 @@ async function addEvents(evs, extraOps = []) {
   for (const e of evs) { if (!S.evBy.has(e.itemId)) S.evBy.set(e.itemId, []); S.evBy.get(e.itemId).push(e); touched.add(e.itemId); }
   touched.forEach(recomputeItem);
 }
-async function saveSale(lines, cash) {
+async function saveSale(lines, cash, kasbon) { // kasbon: { custId, amount } = bagian yang belum dibayar
   const ts = Date.now(); const id = uid();
   const sl = lines.map(l => {
     const it = S.items.get(l.itemId); const u = unitsOf(it).find(x => x.k === l.u) || unitsOf(it)[0];
     return { itemId: it.id, name: it.name, unit: u.name, n: u.n, qty: l.qty, price: l.price, cost: (it.buy || 0) * u.n };
   });
   const total = sl.reduce((s, l) => s + l.qty * l.price, 0);
-  const sale = { id, ts, lines: sl, total, cash: cash || total, void: false };
+  const sale = { id, ts, lines: sl, total, cash: kasbon ? (cash || 0) : (cash || total), void: false };
+  const extra = [{ s: 'sales', put: sale }]; let led = null;
+  if (kasbon && kasbon.amount > 0) {
+    sale.credit = { custId: kasbon.custId, amount: kasbon.amount };
+    led = { id: uid(), ts, custId: kasbon.custId, type: 'UTANG', amount: kasbon.amount, saleId: id, note: sl.map(l => l.name + ' ×' + l.qty).join(', ').slice(0, 120) };
+    extra.push({ s: 'ledger', put: led });
+  }
   const evs = sl.map(l => ({ id: uid(), ts, itemId: l.itemId, q: -(l.qty * l.n), exp: null, kind: 'SALE', ref: id, unit: l.unit, uq: l.qty }));
-  await addEvents(evs, [{ s: 'sales', put: sale }]);
-  S.sales.unshift(sale);
+  await addEvents(evs, extra);
+  S.sales.unshift(sale); if (led) S.ledger.push(led);
   return sale;
 }
 async function voidSale(sale) {
@@ -174,15 +185,18 @@ async function voidSale(sale) {
     for (const e of evs) if (e.ref === sale.id) { ops.push({ s: 'events', del: e.id }); ids.add(itemId); }
   }
   sale.void = true; ops.push({ s: 'sales', put: sale });
+  const ledGone = S.ledger.filter(e => e.saleId === sale.id); // utang dari penjualan ini ikut batal
+  ledGone.forEach(e => ops.push({ s: 'ledger', del: e.id }));
   await commit(ops);
+  if (ledGone.length) S.ledger = S.ledger.filter(e => e.saleId !== sale.id);
   for (const itemId of ids) { S.evBy.set(itemId, S.evBy.get(itemId).filter(e => e.ref !== sale.id)); recomputeItem(itemId); }
 }
 const salesToday = () => { const t0 = new Date(todayStr() + 'T00:00:00').getTime(); return S.sales.filter(s => !s.void && s.ts >= t0); };
 
 /* ---------- Cadangan ---------- */
 async function exportBackup(opt = {}) {
-  const [items, events, sales, meta] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta')]);
-  const data = { app: 'notajadi', version: 2, exportedAt: new Date().toISOString(), items, events, sales, meta: meta.filter(m => !['lastBackup', 'pin', 'pinMin', 'opname'].includes(m.key)) };
+  const [items, events, sales, meta, customers, ledger] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta'), getAll('customers'), getAll('ledger')]);
+  const data = { app: 'notajadi', version: 3, exportedAt: new Date().toISOString(), items, events, sales, customers, ledger, meta: meta.filter(m => !['lastBackup', 'pin', 'pinMin', 'opname'].includes(m.key)) };
   const name = 'cadangan-tosasa-kasir-' + todayStr() + '.json';
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   let shared = false;
@@ -205,7 +219,9 @@ async function exportBackup(opt = {}) {
 async function importBackup(text) {
   const d = JSON.parse(text);
   if (d.app !== 'notajadi' || !Array.isArray(d.items)) throw new Error('Ini bukan file cadangan Tosasa Kasir (atau Nota Jadi).');
-  const ops = [{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }];
+  const ops = [{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'customers', clear: true }, { s: 'ledger', clear: true }];
+  (d.customers || []).forEach(x => ops.push({ s: 'customers', put: x }));
+  (d.ledger || []).forEach(x => ops.push({ s: 'ledger', put: x }));
   if (Array.isArray(d.meta)) { // cadangan versi 2 menyimpan pengaturan dan ringkasan tren
     for (const k of ['trend', 'closed', 'lastClose', 'storeName', 'opname', 'opnameLast']) ops.push({ s: 'meta', del: k });
     d.meta.forEach(x => ops.push({ s: 'meta', put: x }));
@@ -216,7 +232,7 @@ async function importBackup(text) {
   await commit(ops); await loadAll();
 }
 async function wipeAll() {
-  await commit([{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true },
+  await commit([{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'customers', clear: true }, { s: 'ledger', clear: true },
     { s: 'meta', del: 'trend' }, { s: 'meta', del: 'closed' }, { s: 'meta', del: 'lastClose' }, { s: 'meta', del: 'opname' }, { s: 'meta', del: 'opnameLast' }, { s: 'meta', del: 'pin' }, { s: 'meta', del: 'pinMin' }]);
   await loadAll();
 }

@@ -159,6 +159,17 @@ function buildWorkbook(from, to) {
   const rowsTB = [[H('Bulan'), H('Barang'), H('Terjual (satuan ecer)'), H('Omzet (Rp)'), H('Untung (Rp)')]];
   for (const k of Object.keys(T.months).sort()) Object.values(T.months[k]).sort((a, b) => b[2] - a[2]).forEach(v => rowsTB.push([k, v[0], N(v[1]), N(v[2]), N(Math.round(v[3]))]));
   sh.push({ name: 'Tren Barang Bulanan', freeze: 1, cols: [12, 36, 20, 16, 16], rows: rowsTB });
+  // 10-11. Kasbon pelanggan
+  const cl = [...S.cust.values()].map(c => ({ c, bal: custBal(c.id) })).sort((a, b) => b.bal - a.bal);
+  sh.push({ name: 'Kasbon', freeze: 1, cols: [28, 18, 16, 16, 16, 16], rows: [
+    [H('Pelanggan'), H('No. HP'), H('Total utang (Rp)'), H('Total dibayar (Rp)'), H('Sisa (Rp)'), H('Catatan terakhir')],
+    ...cl.map(({ c, bal }) => { const e = S.ledger.filter(x => x.custId === c.id); const u = e.filter(x => x.type === 'UTANG').reduce((s, x) => s + x.amount, 0); const last = e.reduce((m, x) => Math.max(m, x.ts), 0);
+      return [c.name, c.phone || '', N(u), N(u - bal), N(bal), last ? XD(last) : '']; }),
+    [], [TT('Total belum dibayar'), '', '', '', N(cl.reduce((s, x) => s + x.bal, 0))],
+  ] });
+  const rowsK = [[H('Tanggal'), H('Jam'), H('Pelanggan'), H('Jenis'), H('Jumlah (Rp)'), H('Catatan')]];
+  S.ledger.slice().sort((a, b) => a.ts - b.ts).forEach(e => { const c = S.cust.get(e.custId); rowsK.push([XD(e.ts), hhmm(e.ts), c ? c.name : '(dihapus)', e.type === 'UTANG' ? 'Utang' : 'Bayar', N(e.amount), e.note || '']); });
+  sh.push({ name: 'Mutasi Kasbon', freeze: 1, cols: [12, 8, 28, 10, 16, 40], rows: rowsK });
   return sh;
 }
 function exportExcel() {

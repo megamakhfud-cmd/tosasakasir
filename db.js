@@ -5,13 +5,12 @@ let _db = null;
 
 function openDB() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open(DB_NAME, 1);
-    r.onupgradeneeded = () => {
+    const r = indexedDB.open(DB_NAME, 2);
+    r.onupgradeneeded = () => { // versi 2 menambah pelanggan & buku kasbon
       const d = r.result;
-      d.createObjectStore('items', { keyPath: 'id' });
-      d.createObjectStore('events', { keyPath: 'id' });
-      d.createObjectStore('sales', { keyPath: 'id' });
-      d.createObjectStore('meta', { keyPath: 'key' });
+      for (const [n, k] of [['items', 'id'], ['events', 'id'], ['sales', 'id'], ['meta', 'key'], ['customers', 'id'], ['ledger', 'id']]) {
+        if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: k });
+      }
     };
     r.onsuccess = () => { _db = r.result; res(_db); };
     r.onerror = () => rej(r.error);

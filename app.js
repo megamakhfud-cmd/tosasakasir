@@ -83,7 +83,7 @@ function go(tab) { TAB = tab; render(); window.scrollTo(0, 0); }
 function render() {
   $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB));
   $('#gear').classList.toggle('on', TAB === 'lainnya');
-  ({ beranda: viewBeranda, jual: viewJual, masuk: viewMasuk, stok: viewStok, barang: viewBarang, lainnya: viewLainnya, laporan: viewLaporan, tren: viewTren, opname: viewOpname })[TAB]();
+  ({ beranda: viewBeranda, jual: viewJual, masuk: viewMasuk, stok: viewStok, barang: viewBarang, lainnya: viewLainnya, laporan: viewLaporan, tren: viewTren, opname: viewOpname, kasbon: viewKasbon })[TAB]();
   updateChip();
 }
 function updateChip() {
@@ -153,6 +153,7 @@ function viewBeranda() {
     ed ? ['exp30', 'red', '⏰', `${ed} barang kedaluwarsa ≤30 hari`] : null,
     low ? ['menipis', 'amb', '📉', `${low} barang hampir habis`] : null,
     habis ? ['habis', 'red', '🚫', `${habis} barang habis`] : null,
+    kasbonLate() ? ['kasbon', 'amb', '📒', `${kasbonLate()} pelanggan kasbon lewat 30 hari`] : null,
     (() => { const a = periodAge(); return a && a.days >= 60 ? ['tutup', 'amb', '🗓️', `Sudah ${a.days} hari sejak ${a.fromClose ? 'tutup periode terakhir' : 'penjualan pertama'}. Waktunya tutup periode`] : null; })(),
   ].filter(Boolean);
   const recent = S.sales.filter(s => !s.void).slice(0, 4);
@@ -166,7 +167,8 @@ function viewBeranda() {
       <button class="tl" data-go="barang"><span>🏷️</span>Daftar Barang</button>
       <button class="tl" data-go="laporan"><span>📄</span>Laporan & Cetak</button>
       <button class="tl" data-go="tren"><span>📈</span>Tren Penjualan</button>
-      <button class="tl wide" data-go="opname"><span>🧮</span>Stok Opname${S.meta.opname ? ' <small>(sedang berjalan)</small>' : ''}</button>
+      <button class="tl" data-go="kasbon"><span>📒</span>Kasbon${totalPiutang() > 0 ? ' <small>' + rp(totalPiutang()) + '</small>' : ''}</button>
+      <button class="tl" data-go="opname"><span>🧮</span>Stok Opname${S.meta.opname ? ' <small>(berjalan)</small>' : ''}</button>
     </div>
     ${S.items.size === 0 ? `<div class="card"><b>Mulai di sini</b><p class="muted">Belum ada barang. Pilih salah satu:</p>
       <button class="btn pri full" data-start="demo">Isi 30 barang contoh untuk mencoba</button>
@@ -179,6 +181,7 @@ function viewBeranda() {
   $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   $$('[data-alert]').forEach(b => b.onclick = () => {
     if (b.dataset.alert === 'tutup') { go('lainnya'); return; }
+    if (b.dataset.alert === 'kasbon') { go('kasbon'); return; }
     STOKF = b.dataset.alert; STOKQ = ''; STOKLIM = 60; go('stok');
   });
   $$('[data-start]').forEach(b => b.onclick = async () => {
@@ -297,8 +300,13 @@ function payDialog() {
     <div class="chg" id="chg">Tekan Simpan kalau uang pas</div>
     <div class="quick"><button class="btn sm ghost" data-c="${total}">Uang pas</button>${quick.map(x => `<button class="btn sm ghost" data-c="${x}">${rp(x)}</button>`).join('')}</div>
     <div class="keypad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', '⌫'].map(k => `<button data-k="${k}">${k}</button>`).join('')}</div>
+    <button class="btn ghost full" id="kb" style="margin-top:10px">📒 Kasbon (belum dibayar / kurang bayar)</button>
     <div class="btnrow"><button class="btn ghost" id="no">Batal</button><button class="btn pri" id="ok">Simpan penjualan</button></div>`, {
     onMount: (m, close) => {
+      $('#kb', m).onclick = () => { // uang diterima = bayar sekarang; sisanya jadi kasbon
+        const paid = cash === '' ? 0 : Math.min(Number(cash), total);
+        kasbonFromPay(total, paid, S.cart.map(l => ({ itemId: l.itemId, u: l.u, qty: l.qty, price: l.price })), msg => { close(); S.cart = []; toast(msg, 4500); render(); });
+      };
       const upd = () => {
         const got = cash === '' ? 0 : Number(cash); $('#cashv', m).textContent = rp(got); const c = $('#chg', m);
         if (cash === '') { c.textContent = 'Tekan Simpan kalau uang pas'; c.className = 'chg'; }
