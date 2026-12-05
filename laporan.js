@@ -81,7 +81,7 @@ function buildReport(from, to) {
 const delta = (a, b) => (b > 0 ? ((a >= b ? '▲ ' : '▼ ') + Math.abs(Math.round((a - b) / b * 100)) + '% dari periode sebelumnya') : 'periode sebelumnya belum ada data');
 
 function kasHTML(k) {
-  const ada = k.omzet || k.totalQris || k.supUang || k.returTunai || k.bayar || k.manual || k.akhir || k.awal;
+  const ada = k.omzet || k.beli.keluar || k.beli.hutangAkhir || k.totalQris || k.supUang || k.returTunai || k.bayar || k.manual || k.akhir || k.awal;
   if (!ada) return `<h3>Uang Tunai & Kasbon</h3><p class="muted">Belum ada data pada periode ini.</p>`;
   const lim = kasbonLimit();
   return `<h3>Uang Tunai & Kasbon</h3>
@@ -94,6 +94,8 @@ function kasHTML(k) {
     ${k.returTunai ? `<tr><td>− Uang return dikembalikan ke pembeli</td><td class="n">${rp(k.returTunai)}</td></tr>` : ''}
     ${k.supUang ? `<tr><td>+ Uang kembali dari supplier (return)</td><td class="n">${rp(k.supUang)}</td></tr>` : ''}
     <tr><td><b>Total uang tunai masuk (di laci)</b></td><td class="n"><b>${rp(k.uangMasuk)}</b></td></tr>
+    ${k.beli.keluar ? `<tr><td>− Bayar pembelian ke supplier (tunai${k.beli.lunas ? ': langsung ' + rp(k.beli.tunai) + ' + pelunasan tempo ' + rp(k.beli.lunas) : ''})</td><td class="n">${rp(k.beli.keluar)}</td></tr><tr><td><b>Sisa uang tunai setelah bayar supplier</b></td><td class="n"><b>${rp(k.sisaTunai)}</b></td></tr>` : ''}
+    ${k.beli.hutangAkhir ? `<tr><td>Hutang supplier belum dibayar (akhir periode)</td><td class="n">${rp(k.beli.hutangAkhir)}</td></tr>` : ''}
     ${k.totalQris ? `<tr><td><b>Uang masuk lewat QRIS (ke rekening)</b><br><small class="muted">penjualan ${rp(k.qris)}${k.bayarQris ? ' + bayar kasbon ' + rp(k.bayarQris) : ''} · cocokkan dengan mutasi di aplikasi bank / dompet digital</small></td><td class="n"><b>${rp(k.totalQris)}</b></td></tr>` : ''}
   </tbody></table></div>
   <p class="muted">Kasbon: awal periode ${rp(k.awal)} + kasbon baru ${rp(k.kasbon + k.manual)}${k.manual ? ' (termasuk catatan manual ' + rp(k.manual) + ')' : ''} − dibayar${k.returKasbon ? ' (termasuk potongan return ' + rp(k.returKasbon) + ')' : ''} ${rp(k.bayar)} = <b>${rp(k.akhir)}</b> belum dibayar di akhir periode${k.cocok ? '' : ' ⚠️ (selisih hitungan, cek riwayat)'}.</p>
