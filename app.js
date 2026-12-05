@@ -154,7 +154,7 @@ function viewBeranda() {
     ed ? ['exp30', 'red', '⏰', `${ed} barang kedaluwarsa ≤30 hari`] : null,
     low ? ['menipis', 'amb', '📉', `${low} barang hampir habis`] : null,
     habis ? ['habis', 'red', '🚫', `${habis} barang habis`] : null,
-    hutangSoon().length ? ['hutang', 'red', '🔔', hutangSoon().length + ' tagihan supplier jatuh tempo ≤3 hari (' + rp(hutangSoon().reduce((s, p) => s + p.total, 0)) + ')'] : null,
+    hutangSoon().length ? ['hutang', 'red', '🔔', hutangSoon().length + ' tagihan supplier jatuh tempo ≤3 hari (' + rp(hutangSoon().reduce((s, p) => s + sisaOf(p), 0)) + ')'] : null,
     kasbonLate() ? ['kasbon', 'amb', '📒', `${kasbonLate()} pelanggan kasbon lewat 30 hari`] : null,
     (() => { const a = periodAge(); return a && a.days >= 60 ? ['tutup', 'amb', '🗓️', `Sudah ${a.days} hari sejak ${a.fromClose ? 'tutup periode terakhir' : 'penjualan pertama'}. Waktunya tutup periode`] : null; })(),
   ].filter(Boolean);

@@ -165,16 +165,16 @@ function buildWorkbook(from, to) {
     [TT('Uang tunai & kasbon'), ''], ['Periode', fmtDate(from) + ' – ' + fmtDate(to)], [],
     [H('Keterangan'), H('Jumlah (Rp)')],
     ['Omzet penjualan', N(kr.omzet)], ['  dicatat sebagai kasbon', N(kr.kasbon)], ['  dibayar lewat QRIS', N(kr.qris)], ['Uang tunai dari penjualan', N(kr.tunai)],
-    ['Pembayaran kasbon diterima (tunai)', N(kr.bayar - kr.returKasbon - kr.bayarQris)], ['Uang return dikembalikan ke pembeli (−)', N(kr.returTunai)], ['Uang kembali dari supplier (+)', N(kr.supUang)], ['Total uang tunai masuk (di laci)', N(kr.uangMasuk)], ['Bayar pembelian ke supplier, tunai langsung (−)', N(kr.beli.tunai)], ['Pelunasan hutang supplier (−)', N(kr.beli.lunas)], ['Sisa uang tunai setelah bayar supplier', N(kr.sisaTunai)], ['Hutang supplier belum dibayar (akhir periode)', N(kr.beli.hutangAkhir)], ['Uang masuk lewat QRIS (penjualan + bayar kasbon)', N(kr.totalQris)], [],
+    ['Pembayaran kasbon diterima (tunai)', N(kr.bayar - kr.returKasbon - kr.bayarQris)], ['Uang return dikembalikan ke pembeli (−)', N(kr.returTunai)], ['Uang kembali dari supplier (+)', N(kr.supUang)], ['Total uang tunai masuk (di laci)', N(kr.uangMasuk)], ['Bayar pembelian ke supplier, tunai langsung (−)', N(kr.beli.tunai)], ['Cicilan / pelunasan hutang supplier (−)', N(kr.beli.lunas)], ['Sisa uang tunai setelah bayar supplier', N(kr.sisaTunai)], ['Hutang supplier belum dibayar (akhir periode)', N(kr.beli.hutangAkhir)], ['Uang masuk lewat QRIS (penjualan + bayar kasbon)', N(kr.totalQris)], [],
     ['Kasbon awal periode', N(kr.awal)], ['Kasbon baru dari penjualan', N(kr.kasbon)], ['Utang dicatat manual', N(kr.manual)], ['Dibayar (termasuk potongan return)', N(kr.bayar)], ['Kasbon akhir periode', N(kr.akhir)], [],
     [H('Tanggal'), H('Tunai jual'), H('Bayar kasbon'), H('Kasbon baru'), H('QRIS masuk')],
     ...kr.days.map(d => [d.d, N(d.tunai), N(d.bayar), N(d.kasbon + d.manual), N(d.qris)]),
   ] });
   // Pembelian dan hutang supplier
   const pl = purchasesIn(from, to).slice().sort((a, b) => a.ts - b.ts);
-  sh.push({ name: 'Pembelian', freeze: 1, cols: [12, 8, 26, 12, 16, 14, 14, 50], rows: [
-    [H('Tanggal'), H('Jam'), H('Supplier'), H('Cara bayar'), H('Total (Rp)'), H('Jatuh tempo'), H('Status'), H('Barang')],
-    ...pl.map(p => [XD(p.ts), hhmm(p.ts), p.supplier || '-', p.pay === 'TUNAI' ? 'Tunai' : 'Tempo', N(p.total), p.due ? fmtDate(p.due) : '', p.paid ? 'Lunas ' + fmtDate(dstr(new Date(p.paidTs))) : 'Belum dibayar', p.lines.map(l => l.name + ' ×' + l.qty + ' ' + l.unit).join(', ')]),
+  sh.push({ name: 'Pembelian', freeze: 1, cols: [12, 8, 26, 12, 16, 16, 16, 14, 14, 50], rows: [
+    [H('Tanggal'), H('Jam'), H('Supplier'), H('Cara bayar'), H('Total (Rp)'), H('Sudah dibayar (Rp)'), H('Sisa hutang (Rp)'), H('Jatuh tempo'), H('Status'), H('Barang')],
+    ...pl.map(p => [XD(p.ts), hhmm(p.ts), p.supplier || '-', p.pay === 'TUNAI' ? 'Tunai' : 'Tempo', N(p.total), N(paidSum(p)), N(sisaOf(p)), p.due ? fmtDate(p.due) : '', sisaOf(p) === 0 ? 'Lunas' : 'Belum lunas', p.lines.map(l => l.name + ' ×' + l.qty + ' ' + l.unit).join(', ')]),
   ] });
   // Return barang
   const rl = returnsIn(from, to).slice().sort((a, b) => a.ts - b.ts);
