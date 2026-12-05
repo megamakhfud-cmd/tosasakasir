@@ -1,5 +1,5 @@
 :root{
-  --g:#8A6A1F; --gold:#C9A24B; --hdr:#111111; --g2:#F1E6C8; --red:#E11D2E; --red2:#FDECEE; --amb:#B45309; --amb2:#FEF3C7;
+  --g:#8F6500; --gold:#E3A700; --hdr:#111111; --g2:#FBEBB8; --red:#E11D2E; --red2:#FDECEE; --amb:#B45309; --amb2:#FEF3C7;
   --ink:#1c1a16; --mut:#6b665c; --line:#ddd5c3; --bg:#F3EEE3; --card:#fff;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -55,7 +55,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px;font-weigh
 .badge.red{background:var(--red2);color:var(--red)} .badge.amb{background:var(--amb2);color:var(--amb)} .badge.gray{background:#eceeed;color:var(--mut)}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
 .chips button{flex:none;border:1px solid var(--line);background:#fff;border-radius:99px;padding:8px 13px;font-size:14px;min-height:40px}
-.chips button.on{background:#111;color:#E2C275;border-color:#111}
+.chips button.on{background:#111;color:#FFCB3D;border-color:#111}
 .sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .sum div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
 .sum b{display:block;font-size:19px} .sum span{font-size:12px;color:var(--mut)}
@@ -181,9 +181,9 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 .cbinfo b{font-size:20px;color:var(--ink)}
 .cb2 .btn{min-height:50px;padding:8px 16px}
 .cb2 .btn.red{background:#111;border-color:#111;color:#fff}
-.brand{color:#E2C275}
-.hero>span{color:#E2C275}
-.hero small{color:#E2C275}
+.brand{color:#FFCB3D}
+.hero>span{color:#FFCB3D}
+.hero small{color:#FFCB3D}
 .keypad button:active,.tile.sel{background:var(--g2)}
 .tcol i{min-height:0}
 
