@@ -132,3 +132,26 @@ function approve(title, detailHtml, { ok = 'Setujui', danger = false } = {}) {
     });
   });
 }
+
+/* ===== Cek penyimpanan: untuk mencari tahu kenapa data tidak tersimpan di HP =====
+   Menulis dan membaca satu catatan uji, lalu menampilkan hasil dan keterangan penyimpanan HP. */
+async function cekPenyimpanan() {
+  const out = []; const ok = (t, v) => out.push((v ? '✅ ' : '❌ ') + t);
+  ok('Alamat aman (HTTPS)', window.isSecureContext);
+  ok('Penyimpanan data (IndexedDB) tersedia', !!window.indexedDB);
+  try {
+    const key = '_uji'; await commit([{ s: 'meta', put: { key, value: Date.now() } }]);
+    const back = (await getAll('meta')).find(m => m.key === key); await commit([{ s: 'meta', del: key }]);
+    ok('Tulis dan baca data', !!back);
+  } catch (e) { ok('Tulis dan baca data: GAGAL (' + (e && e.message || e) + ')', false); }
+  try {
+    const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
+    if (est) out.push('Ruang: terpakai ' + Math.round((est.usage || 0) / 1048576) + ' MB dari ± ' + Math.round((est.quota || 0) / 1048576) + ' MB');
+    if (navigator.storage && navigator.storage.persisted) out.push('Disimpan permanen: ' + ((await navigator.storage.persisted()) ? 'ya' : 'belum (HP bisa menghapus saat ruang penuh)'));
+  } catch (e) { /* abaikan */ }
+  out.push('Barang tersimpan: ' + S.items.size + ' · Versi: ' + (typeof VERSION_LABEL !== 'undefined' ? VERSION_LABEL : '-'));
+  out.push('Mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'aplikasi (ikon)' : 'browser'));
+  out.push('Peramban: ' + navigator.userAgent.slice(0, 120));
+  modal(`<h3>🔧 Hasil cek penyimpanan</h3><div class="card" style="font-size:14px;white-space:pre-wrap">${esc(out.join('\n'))}</div>
+    <p class="muted">Kalau ada tanda ❌, foto layar ini dan kirim ke saya.</p><button class="btn pri full" id="x">Tutup</button>`, { onMount: (m, close) => { $('#x', m).onclick = close; } });
+}

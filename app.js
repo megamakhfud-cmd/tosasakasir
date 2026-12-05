@@ -186,7 +186,10 @@ function viewBeranda() {
     STOKF = b.dataset.alert; STOKQ = ''; STOKLIM = 60; go('stok');
   });
   $$('[data-start]').forEach(b => b.onclick = async () => {
-    if (b.dataset.start === 'demo') { await seedDemo(); toast('30 barang contoh ditambahkan.'); render(); }
+    if (b.dataset.start === 'demo') {
+      try { await seedDemo(); toast('30 barang contoh ditambahkan ✅ (' + S.items.size + ' barang tersimpan)', 4000); render(); }
+      catch (e) { modal(`<h3>⚠️ Barang contoh gagal disimpan</h3><div class="card" style="font-size:14px">${esc(e && e.message || String(e))}</div><p class="muted">Buka <b>Lainnya → 🔧 Cek penyimpanan</b>, lalu foto layarnya dan kirim ke saya.</p><button class="btn pri full" id="x">Tutup</button>`, { onMount: (m, close) => { $('#x', m).onclick = close; } }); }
+    }
     else if (b.dataset.start === 'csv') go('lainnya');
     else openItemForm(null, null, () => render());
   });
@@ -612,6 +615,9 @@ function viewLainnya() {
     <p class="muted">30 barang contoh dengan 3 tingkat harga dan tanggal kedaluwarsa, untuk mencoba aplikasi.</p>
     <div class="row"><button class="btn ghost" id="demo">Isi data contoh</button><button class="btn ghost" id="undemo" ${demoCount ? '' : 'disabled'}>Hapus data contoh (${demoCount})</button></div>
 
+    <div class="sec">Bantuan</div>
+    <button class="btn ghost full" id="cekpen">🔧 Cek penyimpanan (kalau data tidak tersimpan)</button>
+
     <div class="sec">Info</div>
     <div class="card" id="info" style="font-size:14px"></div>
     <button class="btn red full" id="wipe" style="margin-top:14px">Hapus semua data di HP ini</button>`;
@@ -641,7 +647,8 @@ function viewLainnya() {
     catch (er) { toast('Gagal impor: ' + er.message, 6000); }
     e.target.value = '';
   };
-  $('#demo').onclick = async () => { const n = await seedDemo(); toast(n + ' barang contoh ditambahkan.'); viewLainnya(); };
+  $('#demo').onclick = async () => { try { const n = await seedDemo(); toast(n + ' barang contoh ditambahkan ✅', 3500); viewLainnya(); } catch (e) { toast('Gagal menyimpan: ' + (e && e.message || e), 8000); } };
+  $('#cekpen').onclick = cekPenyimpanan;
   $('#undemo').onclick = async () => { if (await ask('Hapus semua barang contoh?', 'Hapus', true)) { const n = await removeDemo(); toast(n + ' barang contoh dihapus.'); viewLainnya(); } };
   $('#wipe').onclick = async () => {
     if (!(await ask('Hapus SEMUA barang, stok, dan penjualan di HP ini? Pastikan sudah punya cadangan.', 'Hapus semua', true))) return;

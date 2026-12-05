@@ -14,6 +14,7 @@ function openDB() {
     };
     r.onsuccess = () => { _db = r.result; res(_db); };
     r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error('Penyimpanan terkunci oleh jendela aplikasi lain. Tutup semua jendela Tosasa Kasir, lalu buka lagi.'));
   });
 }
 
