@@ -3,18 +3,25 @@
    Foto nota dibaca di Gem/Gemini milik pengguna. Hasilnya (teks berformat) ditempel di sini,
    diperiksa, lalu masuk ke stok lengkap dengan harga beli dan tanggal kedaluwarsa. */
 const NOTA_FORMAT = 'barcode;nama;jumlah;satuan;harga_beli;kedaluwarsa';
-const NOTA_PROMPT = `Baca foto nota/faktur belanja barang ini. Keluarkan HANYA daftar barang, satu barang per baris, tanpa penjelasan, tanpa tabel markdown, dengan pemisah titik koma (;) dan urutan kolom persis:
+const NOTA_PROMPT = `Kamu adalah pembaca nota/faktur belanja untuk toko kelontong. Setiap kali saya mengirim foto nota atau faktur, baca SEMUA barang di dalamnya, lalu balas HANYA dengan daftar barang dalam teks biasa: tanpa kalimat pembuka atau penutup, tanpa penjelasan, tanpa tabel markdown, tanpa blok kode. Satu barang per baris, dipisah titik koma (;), urutan kolom persis:
 ${NOTA_FORMAT}
 
 Aturan:
-- barcode: isi kalau terlihat di nota atau di foto kemasan, kalau tidak ada kosongkan.
-- nama: nama barang lengkap termasuk ukuran/rasa (contoh: Indomie Goreng 85g).
+- Baris pertama adalah judul kolom di atas.
+- nama: WAJIB diisi. Ambil nama barang lengkap dari kolom uraian/nama barang di nota, termasuk ukuran/rasa (contoh: Indomie Goreng 85g). JANGAN mengisi nama dengan kode barang.
+- barcode: isi HANYA kalau ada angka barcode 8 sampai 13 digit yang tercetak jelas di nota atau terlihat di kemasan. Kode barang pendek dari supplier (contoh A001 atau 10234) BUKAN barcode: kosongkan kolom barcode. Jangan menebak, jangan memotong atau menambah angka.
 - jumlah: angka saja, jumlah yang dibeli dalam satuan di kolom berikutnya.
 - satuan: pcs, bks, btl, pak, dus, slop, renteng, dll sesuai nota.
-- harga_beli: harga per satuan tersebut, angka saja tanpa titik dan tanpa Rp. Kalau nota hanya memberi total, bagi dengan jumlah.
-- kedaluwarsa: tanggal kedaluwarsa format TAHUN-BULAN-TANGGAL (contoh 2027-03-31) kalau terlihat di foto, kalau tidak ada kosongkan.
-- Jangan menebak. Kalau tidak yakin dengan sebuah angka atau nama, tetap tulis apa adanya lalu beri tanda ? di akhir nama.
-- Baris pertama adalah judul kolom di atas.`;
+- harga_beli: harga per satuan tersebut, angka saja tanpa titik, koma, dan tanpa Rp. Kalau nota hanya memberi total baris, bagi dengan jumlah.
+- kedaluwarsa: format TAHUN-BULAN-TANGGAL (contoh 2027-03-31) kalau terlihat, kalau tidak ada kosongkan.
+- Kalau tidak yakin dengan sebuah angka atau nama, tetap tulis apa adanya lalu beri tanda ? di akhir nama.
+- Kolom yang kosong tetap ditulis dengan titik koma, sehingga setiap baris selalu punya 6 kolom.
+
+Contoh jawaban yang benar:
+${NOTA_FORMAT}
+8996001600146;Indomie Goreng 85g;2;dus;112000;2027-03-31
+;Beras Lele 5 kg;1;pcs;68000;
+;Gula Pasir Curah;5;kg;17500;`;
 
 const _norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const _isBig = u => /^(dus|karton|box|ktn|krt|colly|koli)$/i.test(u);
@@ -31,7 +38,7 @@ function notaParse(text) {
     if (/^barcode$/i.test(c[0]) || /^nama$/i.test(c[1])) continue; // judul
     const [barcode, name, qty, unit, cost, exp] = c;
     if (!name) continue;
-    rows.push({ barcode: (barcode || '').replace(/\D/g, ''), name: name.replace(/\?+$/, '').trim(), doubt: /\?\s*$/.test(name), qty: Math.round(num(qty)) || 1, unitText: unit || '', cost: num(cost), exp: parseDateAny(exp) });
+    rows.push({ barcode: (() => { const d = (barcode || '').replace(/\D/g, ''); return d.length >= 8 ? d : ''; })() /* kode pendek supplier bukan barcode */, name: name.replace(/\?+$/, '').trim(), doubt: /\?\s*$/.test(name), qty: Math.round(num(qty)) || 1, unitText: unit || '', cost: num(cost), exp: parseDateAny(exp) });
   }
   return rows;
 }
