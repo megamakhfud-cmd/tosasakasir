@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Inti aplikasi: data, hitung stok, cadangan, impor ===== */
-const VERSION_LABEL = 'v24';
+const VERSION_LABEL = 'v25';
 const APP_NAME = 'Tosasa Kasir';
 const APP_VER = '0.1 (Tahap 1)';
 
@@ -145,6 +145,7 @@ function search(q, max = 8) {
 async function setMeta(key, value) { S.meta[key] = value; await commit([{ s: 'meta', put: { key, value } }]); }
 
 async function saveItem(it) {
+  if (!it.id) it.id = uid(); // barang baru dari formulir belum punya id
   it.updatedAt = Date.now(); if (!it.createdAt) it.createdAt = it.updatedAt;
   await commit([{ s: 'items', put: it }]);
   S.items.set(it.id, it); reindex();
