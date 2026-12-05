@@ -1,0 +1,160 @@
+'use strict';
+/* ===== Barang masuk dari foto nota (tanpa server) =====
+   Foto nota dibaca di Gem/Gemini milik pengguna. Hasilnya (teks berformat) ditempel di sini,
+   diperiksa, lalu masuk ke stok lengkap dengan harga beli dan tanggal kedaluwarsa. */
+const NOTA_FORMAT = 'barcode;nama;jumlah;satuan;harga_beli;kedaluwarsa';
+const NOTA_PROMPT = `Baca foto nota/faktur belanja barang ini. Keluarkan HANYA daftar barang, satu barang per baris, tanpa penjelasan, tanpa tabel markdown, dengan pemisah titik koma (;) dan urutan kolom persis:
+${NOTA_FORMAT}
+
+Aturan:
+- barcode: isi kalau terlihat di nota atau di foto kemasan, kalau tidak ada kosongkan.
+- nama: nama barang lengkap termasuk ukuran/rasa (contoh: Indomie Goreng 85g).
+- jumlah: angka saja, jumlah yang dibeli dalam satuan di kolom berikutnya.
+- satuan: pcs, bks, btl, pak, dus, slop, renteng, dll sesuai nota.
+- harga_beli: harga per satuan tersebut, angka saja tanpa titik dan tanpa Rp. Kalau nota hanya memberi total, bagi dengan jumlah.
+- kedaluwarsa: tanggal kedaluwarsa format TAHUN-BULAN-TANGGAL (contoh 2027-03-31) kalau terlihat di foto, kalau tidak ada kosongkan.
+- Jangan menebak. Kalau tidak yakin dengan sebuah angka atau nama, tetap tulis apa adanya lalu beri tanda ? di akhir nama.
+- Baris pertama adalah judul kolom di atas.`;
+
+const _norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const _isBig = u => /^(dus|karton|box|ktn|krt|colly|koli)$/i.test(u);
+const _isMid = u => /^(pak|pack|slop|renteng|bal|lusin|rtg|box kecil|ikat)$/i.test(u);
+
+function notaParse(text) {
+  const rows = [];
+  for (let line of String(text || '').split(/\r?\n/)) {
+    line = line.trim().replace(/^[-*•]\s+/, '');
+    if (!line || /^```/.test(line) || /^[|:\-\s]+$/.test(line)) continue;
+    if (/^\|/.test(line)) line = line.replace(/^\||\|$/g, '').split('|').map(x => x.trim()).join(';'); // tabel markdown
+    const c = line.split(/;|\t/).map(x => x.trim());
+    if (c.length < 3) continue;
+    if (/^barcode$/i.test(c[0]) || /^nama$/i.test(c[1])) continue; // judul
+    const [barcode, name, qty, unit, cost, exp] = c;
+    if (!name) continue;
+    rows.push({ barcode: (barcode || '').replace(/\D/g, ''), name: name.replace(/\?+$/, '').trim(), doubt: /\?\s*$/.test(name), qty: Math.round(num(qty)) || 1, unitText: unit || '', cost: num(cost), exp: parseDateAny(exp) });
+  }
+  return rows;
+}
+function notaMatch(r) {
+  let it = null, k = null, how = 'baru';
+  if (r.barcode && S.bc.has(r.barcode)) { const h = S.bc.get(r.barcode); it = h.it; k = h.u; how = 'cocok'; }
+  if (!it) {
+    const n = _norm(r.name);
+    for (const x of S.items.values()) if (_norm(x.name) === n || (x.alias && _norm(x.alias) === n)) { it = x; how = 'cocok'; break; }
+  }
+  if (!it) { const f = search(r.name, 1); if (f.length) { it = f[0]; how = 'mirip'; } }
+  r.cand = it; r.how = how; r.use = true; r.mode = it ? 'item' : 'baru';
+  r.k = k;
+  return r;
+}
+function notaUnit(r) { // satuan terpilih untuk baris
+  if (r.mode === 'baru') return { k: 'S', name: r.unitText || 'pcs', n: 1 };
+  const us = unitsOf(r.cand); const t = (r.unitText || '').toLowerCase();
+  return us.find(u => u.name.toLowerCase() === t) || (r.k && us.find(u => u.k === r.k) && !t ? us.find(u => u.k === r.k) : null)
+    || (_isBig(t) && us.find(u => u.k === 'B')) || (_isMid(t) && us.find(u => u.k === 'M')) || us[0];
+}
+
+function notaDialog() {
+  let rows = [];
+  let onVisRef = null;
+  const close = modal(`<h3>📷 Barang masuk dari foto nota</h3>
+    <button class="btn pri full" id="go1" style="min-height:56px;font-size:17px">① Buka Gemini &amp; kirim foto nota</button>
+    <p class="muted" id="h1" style="margin:6px 0 12px">${S.meta.gemUrl ? 'Gem Ibu akan terbuka. Lampirkan foto nota, kirim, lalu tekan tombol Salin di jawaban Gem.' : 'Perintah disalin otomatis. Di Gemini, tempel perintahnya, lampirkan foto nota, kirim, lalu tekan tombol Salin di jawabannya.'}</p>
+    <button class="btn pri full" id="go2" style="min-height:56px;font-size:17px">② Kembali ke sini: tempel &amp; baca</button>
+    <p class="muted" style="margin:6px 0 0">Setelah menyalin jawaban Gem, cukup kembali ke aplikasi ini lalu tekan ②. Kadang HP meminta izin menempel, pilih Izinkan.</p>
+    <details style="margin-top:10px"><summary class="muted">Tempel manual / pengaturan Gem (sekali saja)</summary>
+      <label>Tempel jawaban Gem di sini</label>
+      <textarea id="np" rows="4" placeholder="${NOTA_FORMAT}\n8996001600146;Indomie Goreng 85g;2;dus;112000;2027-03-31" style="width:100%;font-size:14px"></textarea>
+      <button class="btn ghost full" id="rd" style="margin-top:8px">Baca</button>
+      <div class="card" style="font-size:14px;margin-top:10px"><b>Biar tanpa tempel perintah:</b> buat Gem sendiri sekali saja.
+        <ol style="padding-left:20px;margin:6px 0"><li>Tekan <b>Salin isi Gem</b>.</li><li>Di Gemini: Gem → Gem baru → tempel di Petunjuk → Simpan.</li><li>Salin tautan Gem itu, tempel di bawah.</li></ol>
+        <button class="btn ghost full" id="cp">📋 Salin isi Gem</button>
+        <input id="gu" type="url" placeholder="https://gemini.google.com/gem/..." value="${esc(S.meta.gemUrl || '')}" style="margin-top:8px"><button class="btn ghost full" id="gs" style="margin-top:6px">Simpan tautan Gem</button></div>
+    </details>
+    <div id="nl"></div>
+    <div class="btnrow" style="margin-top:10px"><button class="btn ghost" id="x">Tutup</button><button class="btn pri" id="sv" disabled>Masukkan ke stok</button></div>`, {
+    sticky: true,
+    onClose: () => { if (onVisRef) document.removeEventListener('visibilitychange', onVisRef); },
+    onMount: (m, cl) => {
+      $('#x', m).onclick = cl;
+      const copyPrompt = async () => {
+        try { await navigator.clipboard.writeText(NOTA_PROMPT); return true; }
+        catch { return false; }
+      };
+      $('#cp', m).onclick = async () => toast((await copyPrompt()) ? 'Isi Gem disalin. Tempel di Petunjuk Gem baru.' : 'Gagal menyalin. Izinkan akses papan klip.', 4000);
+      $('#gs', m).onclick = async () => {
+        const v = $('#gu', m).value.trim();
+        if (v && !/^https:\/\/gemini\.google\.com\//.test(v)) { toast('Tautan harus dimulai https://gemini.google.com/', 4500); return; }
+        await setMeta('gemUrl', v); toast(v ? 'Tautan Gem tersimpan ✅' : 'Tautan Gem dihapus', 3000);
+        $('#h1', m).textContent = v ? 'Gem Ibu akan terbuka. Lampirkan foto nota, kirim, lalu tekan tombol Salin di jawaban Gem.' : 'Perintah disalin otomatis. Di Gemini, tempel perintahnya, lampirkan foto nota, kirim, lalu tekan tombol Salin di jawabannya.';
+      };
+      $('#go1', m).onclick = async () => {
+        if (!S.meta.gemUrl) await copyPrompt(); // tanpa Gem sendiri: perintah ikut disalin
+        window.open(S.meta.gemUrl || 'https://gemini.google.com/app', '_blank');
+      };
+      const readText = async (quiet) => {
+        let t = '';
+        try { t = await navigator.clipboard.readText(); }
+        catch { if (!quiet) { toast('Tidak bisa menempel otomatis. Buka "Tempel manual" lalu tempel sendiri.', 6000); $('details', m).open = true; } return; }
+        if (notaParse(t).length < 1) { if (!quiet) toast('Yang tersalin bukan daftar barang dari Gem. Salin jawaban Gem dulu.', 5000); return; }
+        $('#np', m).value = t; rows = notaParse(t).map(notaMatch); draw();
+        toast('Terbaca ' + rows.length + ' baris. Periksa lalu masukkan ke stok.', 3500);
+      };
+      $('#go2', m).onclick = () => readText(false);
+      const onVis = () => { if (document.visibilityState === 'visible' && !rows.length) readText(true); }; // kembali dari Gemini: coba baca otomatis
+      document.addEventListener('visibilitychange', onVis); onVisRef = onVis;
+      const draw = () => {
+        const use = rows.filter(r => r.use);
+        $('#sv', m).disabled = !use.length; $('#sv', m).textContent = use.length ? `Masukkan ${use.length} barang ke stok` : 'Masukkan ke stok';
+        $('#nl', m).innerHTML = rows.length ? `<div class="sec">Periksa dulu (${rows.length} baris)</div>` + rows.map((r, i) => {
+          const u = notaUnit(r); const us = r.mode === 'item' ? unitsOf(r.cand) : null;
+          const badge = r.mode === 'baru' ? '<span class="badge amb">Barang baru</span>' : r.how === 'cocok' ? '<span class="badge">Cocok</span>' : '<span class="badge amb">Mirip, cek</span>';
+          return `<div class="card" style="padding:10px;${r.use ? '' : 'opacity:.5'}" data-i="${i}">
+            <label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" data-f="use" ${r.use ? 'checked' : ''} style="width:22px;min-height:22px"><b style="flex:1">${esc(r.name)}${r.doubt ? ' ❓' : ''}</b>${badge}</label>
+            ${r.cand ? `<select data-f="mode" style="margin-top:6px"><option value="item" ${r.mode === 'item' ? 'selected' : ''}>Masuk ke: ${esc(r.cand.name)}</option><option value="baru" ${r.mode === 'baru' ? 'selected' : ''}>Buat sebagai barang baru</option></select>` : ''}
+            <div class="grid2"><div><label>Jumlah</label><input type="number" inputmode="numeric" min="1" data-f="qty" value="${r.qty}"></div>
+            <div><label>Satuan</label>${us ? `<select data-f="uk">${us.map(x => `<option value="${x.k}" ${x.k === u.k ? 'selected' : ''}>${esc(x.name)}${x.n > 1 ? ' (isi ' + x.n + ')' : ''}</option>`).join('')}</select>` : `<input data-f="unitText" value="${esc(r.unitText || 'pcs')}">`}</div></div>
+            <div class="grid2"><div><label>Harga beli / ${esc(u.name)}</label><input type="number" inputmode="numeric" min="0" data-f="cost" value="${r.cost || ''}"></div>
+            <div><label>Kedaluwarsa</label><input type="date" data-f="exp" value="${r.exp || ''}"></div></div></div>`;
+        }).join('') : '';
+        $$('#nl [data-f]', m).forEach(el => {
+          el.onchange = () => {
+            const r = rows[+el.closest('[data-i]').dataset.i]; const f = el.dataset.f;
+            if (f === 'use') r.use = el.checked;
+            else if (f === 'mode') { r.mode = el.value; r.k = null; }
+            else if (f === 'uk') { r.unitText = unitsOf(r.cand).find(x => x.k === el.value).name; r.k = el.value; }
+            else if (f === 'qty') r.qty = Math.max(1, Math.round(num(el.value)));
+            else if (f === 'cost') r.cost = num(el.value);
+            else if (f === 'exp') r.exp = el.value || null;
+            else if (f === 'unitText') r.unitText = el.value.trim() || 'pcs';
+            draw();
+          };
+        });
+      };
+      $('#rd', m).onclick = () => {
+        rows = notaParse($('#np', m).value).map(notaMatch);
+        if (!rows.length) { toast('Tidak ada baris barang yang terbaca. Pastikan format: ' + NOTA_FORMAT, 6000); }
+        draw();
+      };
+      $('#sv', m).onclick = async () => {
+        const use = rows.filter(r => r.use); const late = use.filter(r => r.exp && r.exp < todayStr()).length;
+        if (late && !(await ask(late + ' barang punya tanggal kedaluwarsa yang sudah lewat. Tetap masukkan?', 'Tetap masukkan'))) return;
+        try {
+          const now = Date.now(); const evs = []; let baru = 0;
+          for (const r of use) {
+            let it = r.mode === 'item' ? r.cand : null; const u = notaUnit(r);
+            if (!it) {
+              const buy = r.cost || 0;
+              it = { id: uid(), barcode: r.barcode || '', bcM: '', bcB: '', name: r.name, alias: '', cat: '', uS: u.name, uM: 'pak', midQty: 0, uB: 'dus', bigQty: 0,
+                buy, pS: buy ? Math.ceil(buy * 1.15 / 100) * 100 : 0, pM: 0, pB: 0, min: 0, fav: false, createdAt: now, updatedAt: now };
+              await saveItem(it); baru++;
+            } else if (r.cost > 0) { it.buy = Math.round(r.cost / u.n * 100) / 100; await saveItem(it); }
+            evs.push({ id: uid(), ts: now, itemId: it.id, q: r.qty * u.n, exp: r.exp, kind: 'IN', unit: u.name, uq: r.qty, cost: r.cost || 0, src: 'nota' });
+          }
+          await addEvents(evs);
+          cl(); toast(`Masuk ${evs.length} barang ✅${baru ? ` (${baru} barang baru: cek harga jualnya di Daftar Barang)` : ''}`, 6000); render();
+        } catch (e) { toast('Gagal menyimpan: ' + (e.message || e), 7000); }
+      };
+    },
+  });
+}

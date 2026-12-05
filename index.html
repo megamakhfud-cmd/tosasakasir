@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1B7F3B">
+<title>Nota Jadi</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand" id="brand">Nota Jadi</div>
+  <div class="hr"><div id="chip" class="chip"></div><button id="gear" aria-label="Pengaturan dan cadangan">⚙️</button></div>
+</header>
+<div id="banner" class="banner" hidden></div>
+<main id="view"></main>
+<nav id="nav">
+  <button data-tab="beranda"><span>🏠</span>Beranda</button>
+  <button data-tab="jual"><span>🛒</span>Jual</button>
+  <button data-tab="masuk"><span>📦</span>Masuk</button>
+  <button data-tab="stok"><span>📊</span>Stok</button>
+  <button data-tab="barang"><span>🏷️</span>Barang</button>
+</nav>
+<div id="toast" role="status"></div>
+<div id="modalRoot"></div>
+<script src="db.js"></script>
+<script src="core.js"></script>
+<script src="laporan.js"></script>
+<script src="tren.js"></script>
+<script src="nota.js"></script>
+<script src="opname.js"></script>
+<script src="ekspor.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
