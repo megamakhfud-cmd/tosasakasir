@@ -5,10 +5,10 @@ let _db = null;
 
 function openDB() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open(DB_NAME, 2);
+    const r = indexedDB.open(DB_NAME, 3);
     r.onupgradeneeded = () => { // versi 2 menambah pelanggan & buku kasbon
       const d = r.result;
-      for (const [n, k] of [['items', 'id'], ['events', 'id'], ['sales', 'id'], ['meta', 'key'], ['customers', 'id'], ['ledger', 'id']]) {
+      for (const [n, k] of [['items', 'id'], ['events', 'id'], ['sales', 'id'], ['meta', 'key'], ['customers', 'id'], ['ledger', 'id'], ['returns', 'id']]) {
         if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: k });
       }
     };

@@ -165,10 +165,16 @@ function buildWorkbook(from, to) {
     [TT('Uang tunai & kasbon'), ''], ['Periode', fmtDate(from) + ' – ' + fmtDate(to)], [],
     [H('Keterangan'), H('Jumlah (Rp)')],
     ['Omzet penjualan', N(kr.omzet)], ['  dicatat sebagai kasbon', N(kr.kasbon)], ['Uang tunai dari penjualan', N(kr.tunai)],
-    ['Pembayaran kasbon diterima', N(kr.bayar)], ['Total uang masuk', N(kr.uangMasuk)], [],
-    ['Kasbon awal periode', N(kr.awal)], ['Kasbon baru dari penjualan', N(kr.kasbon)], ['Utang dicatat manual', N(kr.manual)], ['Dibayar', N(kr.bayar)], ['Kasbon akhir periode', N(kr.akhir)], [],
+    ['Pembayaran kasbon diterima', N(kr.bayar - kr.returKasbon)], ['Uang retur dikembalikan ke pembeli (−)', N(kr.returTunai)], ['Uang kembali dari supplier (+)', N(kr.supUang)], ['Total uang masuk', N(kr.uangMasuk)], [],
+    ['Kasbon awal periode', N(kr.awal)], ['Kasbon baru dari penjualan', N(kr.kasbon)], ['Utang dicatat manual', N(kr.manual)], ['Dibayar (termasuk potongan retur)', N(kr.bayar)], ['Kasbon akhir periode', N(kr.akhir)], [],
     [H('Tanggal'), H('Tunai jual'), H('Bayar kasbon'), H('Kasbon baru')],
     ...kr.days.map(d => [d.d, N(d.tunai), N(d.bayar), N(d.kasbon + d.manual)]),
+  ] });
+  // Retur barang
+  const rl = returnsIn(from, to).slice().sort((a, b) => a.ts - b.ts);
+  sh.push({ name: 'Retur', freeze: 1, cols: [12, 8, 12, 34, 10, 9, 10, 16, 26, 24, 28], rows: [
+    [H('Tanggal'), H('Jam'), H('Jenis'), H('Barang'), H('Jumlah'), H('Satuan'), H('Kondisi'), H('Nilai (Rp)'), H('Pelanggan / Supplier'), H('Penyelesaian'), H('Catatan')],
+    ...rl.map(r => { const d = new Date(r.ts); return [dstr(d), pad(d.getHours()) + ':' + pad(d.getMinutes()), r.type === 'CUST' ? 'Dari pembeli' : 'Ke supplier', r.name, N(r.qty), r.unit, r.type === 'CUST' ? (r.cond === 'RUSAK' ? 'Rusak' : 'Bagus') : '-', N(r.value), r.type === 'CUST' ? (r.custId && S.cust.get(r.custId) ? S.cust.get(r.custId).name : '-') : (r.supplier || '-'), retLabel[r.pay], r.note || '']; }),
   ] });
   // 10-11. Kasbon pelanggan
   const cl = [...S.cust.values()].map(c => ({ c, bal: custBal(c.id) })).sort((a, b) => b.bal - a.bal);
@@ -206,7 +212,7 @@ async function closePeriod(from, to) {
   }
   const closed = [...(S.meta.closed || []), { from, to, at: cutoff, omzet: sum.omzet, laba: sum.laba, trx: sum.trx }];
   const trend = getTrend(); // ringkasan lama + seluruh penjualan periode ini, sebelum riwayat dihapus
-  await commit([{ s: 'events', clear: true }, { s: 'sales', clear: true },
+  await commit([{ s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'returns', clear: true },
     ...opening.map(e => ({ s: 'events', put: e })),
     { s: 'meta', put: { key: 'trend', value: trend } },
     { s: 'meta', put: { key: 'closed', value: closed } }, { s: 'meta', put: { key: 'lastClose', value: cutoff } }]);

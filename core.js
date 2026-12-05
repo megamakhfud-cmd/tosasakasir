@@ -45,7 +45,7 @@ function parseDateAny(s) {
 const S = {
   items: new Map(), list: [], bc: new Map(), evBy: new Map(), stock: new Map(),
   sales: [], meta: {}, cart: [], masuk: null,
-  cust: new Map(), ledger: [], // kasbon: pelanggan dan buku utang/bayar
+  cust: new Map(), ledger: [], returns: [], // kasbon: pelanggan dan buku utang/bayar
 };
 // saldo kasbon pelanggan = total utang - total bayar
 const custBal = id => S.ledger.reduce((s, e) => (e.custId === id ? s + (e.type === 'UTANG' ? e.amount : -e.amount) : s), 0);
@@ -117,7 +117,8 @@ function reindex() {
   S.list.sort((a, b) => a.it.name.localeCompare(b.it.name, 'id'));
 }
 async function loadAll() {
-  const [items, events, sales, meta, custs, ledger] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta'), getAll('customers'), getAll('ledger')]);
+  const [items, events, sales, meta, custs, ledger, rets] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta'), getAll('customers'), getAll('ledger'), getAll('returns')]);
+  S.returns = rets.sort((a, b) => b.ts - a.ts);
   S.cust = new Map(custs.map(c => [c.id, c])); S.ledger = ledger.sort((a, b) => a.ts - b.ts);
   S.items = new Map(items.map(i => [i.id, i]));
   S.evBy = new Map();
@@ -195,8 +196,8 @@ const salesToday = () => { const t0 = new Date(todayStr() + 'T00:00:00').getTime
 
 /* ---------- Cadangan ---------- */
 async function exportBackup(opt = {}) {
-  const [items, events, sales, meta, customers, ledger] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta'), getAll('customers'), getAll('ledger')]);
-  const data = { app: 'notajadi', version: 3, exportedAt: new Date().toISOString(), items, events, sales, customers, ledger, meta: meta.filter(m => !['lastBackup', 'pin', 'pinMin', 'opname'].includes(m.key)) };
+  const [items, events, sales, meta, customers, ledger, returns] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta'), getAll('customers'), getAll('ledger'), getAll('returns')]);
+  const data = { app: 'notajadi', version: 4, exportedAt: new Date().toISOString(), items, events, sales, customers, ledger, returns, meta: meta.filter(m => !['lastBackup', 'pin', 'pinMin', 'opname'].includes(m.key)) };
   const name = 'cadangan-tosasa-kasir-' + todayStr() + '.json';
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   let shared = false;
@@ -219,7 +220,8 @@ async function exportBackup(opt = {}) {
 async function importBackup(text) {
   const d = JSON.parse(text);
   if (d.app !== 'notajadi' || !Array.isArray(d.items)) throw new Error('Ini bukan file cadangan Tosasa Kasir (atau Nota Jadi).');
-  const ops = [{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'customers', clear: true }, { s: 'ledger', clear: true }];
+  const ops = [{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'customers', clear: true }, { s: 'ledger', clear: true }, { s: 'returns', clear: true }];
+  (d.returns || []).forEach(x => ops.push({ s: 'returns', put: x }));
   (d.customers || []).forEach(x => ops.push({ s: 'customers', put: x }));
   (d.ledger || []).forEach(x => ops.push({ s: 'ledger', put: x }));
   if (Array.isArray(d.meta)) { // cadangan versi 2 menyimpan pengaturan dan ringkasan tren
@@ -232,7 +234,7 @@ async function importBackup(text) {
   await commit(ops); await loadAll();
 }
 async function wipeAll() {
-  await commit([{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'customers', clear: true }, { s: 'ledger', clear: true },
+  await commit([{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'customers', clear: true }, { s: 'ledger', clear: true }, { s: 'returns', clear: true },
     { s: 'meta', del: 'trend' }, { s: 'meta', del: 'closed' }, { s: 'meta', del: 'lastClose' }, { s: 'meta', del: 'opname' }, { s: 'meta', del: 'opnameLast' }, { s: 'meta', del: 'pin' }, { s: 'meta', del: 'pinMin' }, { s: 'meta', del: 'kasbonLimit' }]);
   await loadAll();
 }

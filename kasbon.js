@@ -211,16 +211,17 @@ function kasReport(from, to) {
     const cr = s.credit ? s.credit.amount : 0; const k = dstr(new Date(s.ts)); const e = get(k);
     e.tunai += s.total - cr; e.kasbon += cr; e.trx++; tunai += s.total - cr; kasbon += cr; omzet += s.total; if (cr) trxKasbon++;
   }
-  let manual = 0, bayar = 0, nBayar = 0;
+  let manual = 0, bayar = 0, nBayar = 0, returKasbon = 0;
   for (const l of S.ledger) {
     if (l.ts < t0 || l.ts >= t1) continue; const e = get(dstr(new Date(l.ts)));
-    if (l.type === 'BAYAR') { e.bayar += l.amount; bayar += l.amount; nBayar++; }
+    if (l.type === 'BAYAR') { e.bayar += l.amount; bayar += l.amount; if (l.retId) returKasbon += l.amount; else nBayar++; }
     else if (!l.saleId) { e.manual += l.amount; manual += l.amount; }
   }
   const balAt = (id, cut) => S.ledger.reduce((s, l) => (l.ts < cut && (id === null || l.custId === id) ? s + (l.type === 'UTANG' ? l.amount : -l.amount) : s), 0);
+  const rr = returReport(from, to); const returTunai = rr.cust.tunai, supUang = rr.sup.uang;
   const awal = balAt(null, t0), akhir = balAt(null, t1);
   const owing = [...S.cust.values()].map(c => ({ c, bal: balAt(c.id, t1) })).filter(x => x.bal > 0).sort((a, b) => b.bal - a.bal);
   const days = [...day.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => ({ d: k, ...v }));
-  return { from, to, omzet, tunai, kasbon, trxKasbon, manual, bayar, nBayar, uangMasuk: tunai + bayar, awal, akhir, owing, days,
+  return { from, to, omzet, tunai, kasbon, trxKasbon, manual, bayar, nBayar, returKasbon, returTunai, supUang, uangMasuk: tunai + (bayar - returKasbon) - returTunai + supUang, awal, akhir, owing, days,
     cocok: awal + kasbon + manual - bayar === akhir };
 }
