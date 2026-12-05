@@ -627,7 +627,7 @@ async function showInfo() {
 
 /* ======================= MULAI ======================= */
 async function boot() {
-  document.title = APP_NAME; $('#brand').textContent = APP_NAME;
+  $('#brand').textContent = APP_NAME;
   try { await openDB(); await loadAll(); }
   catch (e) { $('#view').innerHTML = '<div class="empty">Penyimpanan di HP ini tidak bisa dibuka.<br>Coba tutup mode penyamaran / private, lalu buka lagi.<br><small>' + esc(e.message || e) + '</small></div>'; return; }
   $$('#nav button').forEach(b => b.onclick = () => go(b.dataset.tab));

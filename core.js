@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Inti aplikasi: data, hitung stok, cadangan, impor ===== */
-const APP_NAME = 'Nota Jadi';
+const APP_NAME = 'Tosasa Kasir';
 const APP_VER = '0.1 (Tahap 1)';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -183,13 +183,13 @@ const salesToday = () => { const t0 = new Date(todayStr() + 'T00:00:00').getTime
 async function exportBackup(opt = {}) {
   const [items, events, sales, meta] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta')]);
   const data = { app: 'notajadi', version: 2, exportedAt: new Date().toISOString(), items, events, sales, meta: meta.filter(m => !['lastBackup', 'pin', 'pinMin', 'opname'].includes(m.key)) };
-  const name = 'cadangan-nota-jadi-' + todayStr() + '.json';
+  const name = 'cadangan-tosasa-kasir-' + todayStr() + '.json';
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   let shared = false;
   if (opt.share && navigator.canShare) { // lembar bagikan HP: kirim ke WhatsApp / Drive / email
     const file = new File([blob], name, { type: 'application/json' });
     if (navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'Cadangan Nota Jadi', text: 'Cadangan data Nota Jadi ' + todayStr() }); shared = true; }
+      try { await navigator.share({ files: [file], title: 'Cadangan Tosasa Kasir', text: 'Cadangan data Tosasa Kasir ' + todayStr() }); shared = true; }
       catch (e) { if (e && e.name === 'AbortError') return { cancelled: true }; }
     }
   }
@@ -204,7 +204,7 @@ async function exportBackup(opt = {}) {
 }
 async function importBackup(text) {
   const d = JSON.parse(text);
-  if (d.app !== 'notajadi' || !Array.isArray(d.items)) throw new Error('Ini bukan file cadangan Nota Jadi.');
+  if (d.app !== 'notajadi' || !Array.isArray(d.items)) throw new Error('Ini bukan file cadangan Tosasa Kasir (atau Nota Jadi).');
   const ops = [{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }];
   if (Array.isArray(d.meta)) { // cadangan versi 2 menyimpan pengaturan dan ringkasan tren
     for (const k of ['trend', 'closed', 'lastClose', 'storeName', 'opname', 'opnameLast']) ops.push({ s: 'meta', del: k });

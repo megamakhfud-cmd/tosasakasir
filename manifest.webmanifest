@@ -1,6 +1,6 @@
 {
-  "name": "Nota Jadi",
-  "short_name": "Nota Jadi",
+  "name": "Tosasa Kasir – Kasir & Stok Warung Offline",
+  "short_name": "Tosasa Kasir",
   "description": "Stok dan kasir warung yang tetap jalan tanpa sinyal",
   "start_url": "./index.html",
   "scope": "./",
