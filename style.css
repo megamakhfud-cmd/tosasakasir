@@ -101,10 +101,10 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 .tp{color:var(--g);font-weight:800;font-size:16px}
 .ts{font-size:12px;color:var(--mut)} .ts.bad{color:var(--red);font-weight:700}
 .bd{position:absolute;top:-8px;right:-6px;min-width:26px;height:26px;padding:0 7px;border-radius:99px;background:var(--red);color:#fff;font-style:normal;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
-#cartbar{position:fixed;left:12px;right:12px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:15;max-width:736px;margin:0 auto}
+#cartbar,#beliBar{position:fixed;left:12px;right:12px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:15;max-width:736px;margin:0 auto}
 .cb{width:100%;background:var(--g);color:#fff;border:0;border-radius:16px;min-height:58px;padding:8px 16px;display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700;box-shadow:0 8px 22px rgba(0,0,0,.28)}
 .cb b{flex:1;text-align:right;font-size:20px} .cb em{font-style:normal;background:rgba(255,255,255,.22);padding:6px 10px;border-radius:99px;font-size:13px}
-#view:has(#cartbar button){padding-bottom:84px}
+#view:has(#cartbar button),#view:has(#beliBar button){padding-bottom:84px}
 .cartfoot{position:sticky;bottom:-18px;background:#fff;display:flex;align-items:center;gap:8px;padding:12px 0 2px;border-top:1px solid var(--line);margin-top:10px}
 .cartfoot>div{flex:1} .cartfoot small{display:block;color:var(--mut);font-size:12px} .cartfoot b{font-size:22px}
 .paytot{text-align:center;padding:4px 0 8px} .paytot small{color:var(--mut)} .paytot b{display:block;font-size:34px;color:var(--g)}
@@ -139,7 +139,7 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 .rfoot{margin-top:14px;font-size:11px;color:var(--mut);border-top:1px solid var(--line);padding-top:6px}
 @media print{
   @page{size:A4;margin:12mm}
-  #top,#nav,#banner,#toast,#cartbar,.noprint,#modalRoot{display:none!important}
+  #top,#nav,#banner,#toast,#cartbar,#beliBar,.noprint,#modalRoot{display:none!important}
   body{background:#fff;padding:0!important;font-size:11pt}
   main{max-width:none;padding:0}
   .rpt{border:0;padding:0;font-size:10.5pt}

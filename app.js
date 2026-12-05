@@ -107,6 +107,7 @@ function suggHTML(list, q, withNew) {
     return `<button class="sg" data-id="${it.id}"><span>${esc(it.name)}<small>${esc(it.barcode || 'tanpa barcode')} · ${esc(fmtQty(it, itemState(it).qty))}</small></span><b>${rp(u.price)}</b></button>`;
   }).join('');
   if (withNew && q) h += `<button class="sg new" data-new="1">➕ Barang baru: "${esc(q)}"</button>`;
+  else if (!withNew && !list.length && q) h = `<div class="empty" style="padding:10px 4px">Belum ada produk "${esc(q)}".<br>Input dulu di menu <b>Produk</b>.</div>`;
   return h;
 }
 function bindSearch(root, { onPick, onScan, onNew }) {
@@ -137,8 +138,8 @@ function bindSearch(root, { onPick, onScan, onNew }) {
     const hit = S.bc.get(code);
     if (hit) onScan(hit);
     else if (onNew) { toast('Barcode ' + code + ' belum ada. Buat barang baru.'); onNew(code, true); }
-    else toast('Barcode ' + code + ' belum terdaftar di Barang.', 3500);
-  }, { continuous: TAB === 'jual' || (TAB === 'opname' && OP.mode === 'plus') });
+    else toast('Barcode ' + code + ' belum terdaftar. Input dulu di menu Produk.', 4500);
+  }, { continuous: TAB === 'jual' || TAB === 'masuk' || (TAB === 'opname' && OP.mode === 'plus') });
   if (isFine()) q.focus();
 }
 
@@ -161,10 +162,10 @@ function viewBeranda() {
     <div class="hero"><span>Penjualan hari ini</span><b>${rp(omzet)}</b>
       <div class="hero2"><div><small>Transaksi</small><b>${td.length}</b></div><div><small>Untung kotor</small><b>${rp(laba)}</b></div><div><small>Jenis barang</small><b>${S.items.size.toLocaleString('id-ID')}</b></div></div></div>
     <div class="tiles">
-      <button class="tl main" data-go="jual"><span>🛒</span>Jual</button>
-      <button class="tl" data-go="masuk"><span>📦</span>Barang Masuk</button>
+      <button class="tl main" data-go="jual"><span>🛒</span>Transaksi</button>
+      <button class="tl" data-go="masuk"><span>📦</span>Pembelian</button>
       <button class="tl" data-go="stok"><span>📊</span>Cek Stok</button>
-      <button class="tl" data-go="barang"><span>🏷️</span>Daftar Barang</button>
+      <button class="tl" data-go="barang"><span>🏷️</span>Produk</button>
       <button class="tl" data-go="laporan"><span>📄</span>Laporan & Cetak</button>
       <button class="tl" data-go="tren"><span>📈</span>Tren Penjualan</button>
       <button class="tl" data-go="kasbon"><span>📒</span>Kasbon${totalPiutang() > 0 ? ' <small>' + rp(totalPiutang()) + '</small>' : ''}</button>
@@ -195,10 +196,8 @@ function viewBeranda() {
   });
 }
 
-/* ======================= JUAL (gaya kasir) ======================= */
-let JCAT = 'Semua', JLIM = 48, CARTCLOSE = null;
+/* ======================= TRANSAKSI (penjualan, banyak barang sekaligus) ======================= */
 const cartTotal = () => S.cart.reduce((s, l) => s + l.qty * l.price, 0);
-const inCart = id => S.cart.filter(l => l.itemId === id).reduce((s, l) => s + l.qty, 0);
 function addToCart(it, k = 'S') {
   const us = unitsOf(it); const u = us.find(x => x.k === k) || us[0];
   const ex = S.cart.find(l => l.itemId === it.id && l.u === u.k);
@@ -206,53 +205,49 @@ function addToCart(it, k = 'S') {
   renderCart();
 }
 function viewJual() {
-  const cats = [...new Set([...S.items.values()].map(i => i.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
-  const names = ['Semua', 'Favorit', ...cats]; if (!names.includes(JCAT)) JCAT = 'Semua';
-  $('#view').innerHTML = `
-    <div class="searchrow"><input id="q" type="search" placeholder="Cari barang atau scan barcode" autocomplete="off" enterkeyhint="search"><button class="btn sq" id="scan" aria-label="Scan kamera">📷</button></div>
+  $('#view').innerHTML = `<h2>Transaksi</h2>
+    <div class="searchrow"><input id="q" type="search" placeholder="Scan barcode atau ketik nama barang" autocomplete="off" enterkeyhint="search"><button class="btn sq" id="scan" aria-label="Scan kamera">📷</button></div>
     <div id="sugg"></div>
-    <div class="chips" id="cats">${names.map(c => `<button data-c="${esc(c)}" class="${c === JCAT ? 'on' : ''}">${c === 'Favorit' ? '⭐ ' : ''}${esc(c)}</button>`).join('')}</div>
-    <div class="grid" id="grid"></div><div id="more"></div>
+    <div id="cartlist"></div>
     <div id="cartbar"></div>`;
   bindSearch($('#view'), {
     onPick: it => addToCart(it, 'S'),
     onScan: hit => { addToCart(hit.it, hit.u); toast('+ ' + hit.it.name + ' (' + unitsOf(hit.it).find(x => x.k === hit.u).name + ')', 1200); },
   });
-  $$('#cats button').forEach(b => b.onclick = () => { JCAT = b.dataset.c; JLIM = 48; $$('#cats button').forEach(x => x.classList.toggle('on', x === b)); drawGrid(); });
-  $('#grid').onclick = e => { const t = e.target.closest('.tile'); if (t) addToCart(S.items.get(t.dataset.id)); };
-  drawGrid(); updateBar();
-}
-function drawGrid() {
-  const g = $('#grid'); if (!g) return;
-  let rows = S.list.map(x => x.it);
-  if (JCAT === 'Favorit') rows = rows.filter(i => i.fav);
-  else if (JCAT !== 'Semua') rows = rows.filter(i => i.cat === JCAT);
-  else rows = rows.filter(i => i.fav).concat(rows.filter(i => !i.fav));
-  const shown = rows.slice(0, JLIM);
-  g.innerHTML = shown.length ? shown.map(it => {
-    const st = S.stock.get(it.id) || { qty: 0 }; const n = inCart(it.id); const price = unitsOf(it)[0].price;
-    return `<button class="tile ${n ? 'sel' : ''}" data-id="${it.id}">${n ? `<i class="bd">${n}</i>` : ''}<span class="tn">${esc(it.name)}</span><span class="tp">${rp(price)}</span><span class="ts ${st.qty <= 0 ? 'bad' : ''}">${st.qty <= 0 ? 'Habis' : 'Sisa ' + esc(fmtQty(it, st.qty))}</span></button>`;
-  }).join('') : `<div class="empty" style="grid-column:1/-1">${JCAT === 'Favorit' ? 'Belum ada favorit. Centang "Tombol cepat" di menu Barang.' : S.items.size ? 'Tidak ada barang di kelompok ini.' : 'Belum ada barang. Buka Beranda untuk memulai.'}</div>`;
-  const mo = $('#more'); mo.innerHTML = rows.length > JLIM ? `<button class="btn full ghost" id="moreb">Tampilkan lagi (${rows.length - JLIM} lagi)</button>` : '';
-  const mb = $('#moreb'); if (mb) mb.onclick = () => { JLIM += 60; drawGrid(); };
+  const list = $('#cartlist');
+  const lineOf = e => { const ln = e.target.closest('.line'); return ln ? S.cart.find(x => x.id === ln.dataset.l) : null; };
+  list.addEventListener('click', e => {
+    const l = lineOf(e); if (!l) return; const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'del') S.cart = S.cart.filter(x => x !== l); else if (act === 'inc') l.qty++; else if (act === 'dec') l.qty = Math.max(1, l.qty - 1); else return;
+    renderCart();
+  });
+  list.addEventListener('input', e => {
+    const l = lineOf(e); if (!l) return;
+    if (e.target.dataset.act === 'qty') l.qty = Math.max(1, Math.round(num(e.target.value)) || 1);
+    else if (e.target.dataset.act === 'price') l.price = Math.max(0, num(e.target.value)); else return;
+    updateTotals();
+  });
+  list.addEventListener('change', e => {
+    const l = lineOf(e); if (!l || e.target.dataset.act !== 'unit') return;
+    const u = unitsOf(S.items.get(l.itemId)).find(x => x.k === e.target.value); l.u = u.k; l.price = u.price; renderCart();
+  });
+  renderCart();
 }
 function updateBar() {
   const b = $('#cartbar'); if (!b) return;
   if (!S.cart.length) { b.innerHTML = ''; return; }
-  b.innerHTML = `<div class="cb2"><button class="cbinfo" id="openCart" aria-label="Lihat isi keranjang"><span>🛒 ${S.cart.length} item · lihat ›</span><b>${rp(cartTotal())}</b></button><button class="btn red" id="cbx">Batal</button><button class="btn pri" id="cbp">Bayar</button></div>`;
-  $('#openCart').onclick = openCart;
+  b.innerHTML = `<div class="cb2"><div class="cbinfo"><span>🛒 ${S.cart.length} barang · total</span><b>${rp(cartTotal())}</b></div><button class="btn red" id="cbx">Batal</button><button class="btn pri" id="cbp">Bayar</button></div>`;
   $('#cbp').onclick = payDialog;
-  $('#cbx').onclick = async () => { if (await ask('Batalkan penjualan ini? ' + S.cart.length + ' item di keranjang akan dikosongkan.', 'Ya, batalkan', true)) { S.cart = []; renderCart(); toast('Keranjang dikosongkan.'); } };
+  $('#cbx').onclick = async () => { if (await ask('Batalkan transaksi ini? ' + S.cart.length + ' barang akan dikosongkan dari daftar.', 'Ya, batalkan', true)) { S.cart = []; renderCart(); toast('Transaksi dibatalkan.'); } };
 }
 function needOf(itemId) { return S.cart.filter(l => l.itemId === itemId).reduce((s, l) => s + l.qty * (unitsOf(S.items.get(l.itemId)).find(u => u.k === l.u)?.n || 1), 0); }
 function updateTotals() {
-  const t = $('#cartTot'); if (t) t.textContent = rp(cartTotal());
   S.cart.forEach(l => { const e = $(`.line[data-l="${l.id}"] .sub`); if (e) e.textContent = rp(l.qty * l.price); });
   updateBar();
 }
-function renderCart() { drawGrid(); updateBar(); const c = $('#cartlist'); if (c) { if (!S.cart.length) { CARTCLOSE && CARTCLOSE(); } else fillCart(c); } }
+function renderCart() { updateBar(); const c = $('#cartlist'); if (c) fillCart(c); }
 function fillCart(c) {
-  c.innerHTML = S.cart.map(l => {
+  c.innerHTML = S.cart.length ? S.cart.map(l => {
     const it = S.items.get(l.itemId); if (!it) return '';
     const us = unitsOf(it); const st = S.stock.get(it.id) || { qty: 0 }; const bad = needOf(it.id) > st.qty;
     return `<div class="line" data-l="${l.id}">
@@ -264,36 +259,7 @@ function fillCart(c) {
       </div>
       <div class="l3"><span class="hint ${bad ? 'bad' : ''}">${bad ? '⚠️ Stok tercatat hanya ' : 'Sisa '}${esc(fmtQty(it, st.qty))}</span><b class="sub">${rp(l.qty * l.price)}</b></div>
     </div>`;
-  }).join('');
-  const t = $('#cartTot'); if (t) t.textContent = rp(cartTotal());
-}
-function openCart() {
-  if (!S.cart.length) return;
-  CARTCLOSE = modal(`<h3>Keranjang</h3><div id="cartlist"></div>
-    <div class="cartfoot"><div><small>Total</small><b id="cartTot">${rp(cartTotal())}</b></div><button class="btn ghost" id="clr">Kosongkan</button><button class="btn pri" id="pay">Bayar</button></div>`, {
-    onClose: () => { CARTCLOSE = null; drawGrid(); updateBar(); },
-    onMount: (m, close) => {
-      const list = $('#cartlist', m); fillCart(list);
-      const lineOf = e => { const ln = e.target.closest('.line'); return ln ? S.cart.find(x => x.id === ln.dataset.l) : null; };
-      list.addEventListener('click', e => {
-        const l = lineOf(e); if (!l) return; const act = e.target.closest('[data-act]')?.dataset.act;
-        if (act === 'del') S.cart = S.cart.filter(x => x !== l); else if (act === 'inc') l.qty++; else if (act === 'dec') l.qty = Math.max(1, l.qty - 1); else return;
-        renderCart();
-      });
-      list.addEventListener('input', e => {
-        const l = lineOf(e); if (!l) return;
-        if (e.target.dataset.act === 'qty') l.qty = Math.max(1, Math.round(num(e.target.value)) || 1);
-        else if (e.target.dataset.act === 'price') l.price = Math.max(0, num(e.target.value)); else return;
-        updateTotals();
-      });
-      list.addEventListener('change', e => {
-        const l = lineOf(e); if (!l || e.target.dataset.act !== 'unit') return;
-        const u = unitsOf(S.items.get(l.itemId)).find(x => x.k === e.target.value); l.u = u.k; l.price = u.price; renderCart();
-      });
-      $('#clr', m).onclick = async () => { if (await ask('Kosongkan keranjang?', 'Kosongkan', true)) { S.cart = []; renderCart(); close(); } };
-      $('#pay', m).onclick = () => { close(); payDialog(); };
-    },
-  });
+  }).join('') : `<div class="empty">${S.items.size ? 'Belum ada barang di transaksi ini.<br>Scan barcode atau ketik nama barang di atas. Satu transaksi boleh banyak barang.' : 'Belum ada produk. Input dulu di menu <b>Produk</b>.'}</div>`;
 }
 function payDialog() {
   if (!S.cart.length) { toast('Keranjang masih kosong.'); return; }
@@ -350,57 +316,101 @@ function payDialog() {
   });
 }
 
-/* ======================= BARANG MASUK ======================= */
+/* ======================= PEMBELIAN (barang masuk, banyak barang sekaligus) ======================= */
+let BELI = [];
+const beliTotal = () => BELI.reduce((s, l) => s + l.qty * l.cost, 0);
+function beliAdd(it, k = 'S') {
+  const us = unitsOf(it); const u = us.find(x => x.k === k) || us[0];
+  const ex = BELI.find(l => l.itemId === it.id && l.u === u.k && !l.exp);
+  if (ex) ex.qty++; else BELI.push({ id: uid(), itemId: it.id, u: u.k, qty: 1, cost: it.buy ? Math.round(it.buy * u.n) : 0, exp: '' });
+  fillBeli(); toast('+ ' + it.name + ' (' + u.name + ')', 1200);
+}
+function fillBeli() {
+  const c = $('#blines'); if (!c) return;
+  c.innerHTML = BELI.length ? BELI.map(l => {
+    const it = S.items.get(l.itemId); if (!it) return '';
+    const us = unitsOf(it); const st = itemState(it);
+    return `<div class="line" data-l="${l.id}">
+      <div class="l1"><b>${esc(it.name)}</b><button class="x" data-act="del" aria-label="Hapus">✕</button></div>
+      <div class="l2">
+        <select data-act="unit" aria-label="Satuan">${us.map(u => `<option value="${u.k}" ${u.k === l.u ? 'selected' : ''}>${esc(u.name)}${u.n > 1 ? ' (isi ' + u.n + ')' : ''}</option>`).join('')}</select>
+        <input class="pr" type="number" inputmode="numeric" min="0" data-act="cost" value="${l.cost || ''}" placeholder="Harga beli" aria-label="Harga beli per satuan">
+        <div class="step"><button data-act="dec" aria-label="Kurang">−</button><input class="qty" type="number" inputmode="numeric" min="1" data-act="qty" value="${l.qty}" aria-label="Jumlah"><button data-act="inc" aria-label="Tambah">+</button></div>
+      </div>
+      <div class="l2" style="grid-template-columns:1fr auto auto"><input type="date" data-act="exp" value="${esc(l.exp)}" aria-label="Tanggal kedaluwarsa"><button class="btn sm ghost" data-act="m6">+6 bln</button><button class="btn sm ghost" data-act="m12">+1 thn</button></div>
+      <div class="l3"><span class="hint">Stok sekarang ${esc(fmtQty(it, st.qty))} · kedaluwarsa boleh kosong</span><b class="sub">${rp(l.qty * l.cost)}</b></div>
+    </div>`;
+  }).join('') : '<div class="empty">Belum ada barang dibeli.<br>Scan barcode atau ketik nama produk di atas.</div>';
+  updateBeliBar();
+}
+function updateBeliBar() {
+  const b = $('#beliBar'); if (!b) return;
+  if (!BELI.length) { b.innerHTML = ''; return; }
+  b.innerHTML = `<div class="cb2"><div class="cbinfo"><span>📦 ${BELI.length} barang · total beli</span><b>${rp(beliTotal())}</b></div><button class="btn red" id="bx">Batal</button><button class="btn pri" id="bp">Bayar</button></div>`;
+  $('#bx').onclick = async () => { if (await ask('Batalkan pembelian ini? ' + BELI.length + ' barang akan dikosongkan dari daftar.', 'Ya, batalkan', true)) { BELI = []; fillBeli(); toast('Daftar pembelian dikosongkan.'); } };
+  $('#bp').onclick = beliPay;
+}
+function beliPay() {
+  if (!BELI.length) { toast('Daftar pembelian masih kosong.'); return; }
+  const rows = BELI.map(l => { const it = S.items.get(l.itemId); const u = unitsOf(it).find(x => x.k === l.u); return { l, it, u }; }).filter(r => r.it && r.u);
+  modal(`<h3>Bayar pembelian</h3>
+    <div class="card">${rows.map(r => `<div class="ir"><div><span class="n">${esc(r.it.name)}</span><small>${r.l.qty} ${esc(r.u.name)}${r.l.cost ? ' × ' + rp(r.l.cost) : ' · harga beli kosong'}${r.l.exp ? ' · ED ' + fmtDate(r.l.exp) : ''}</small></div><div class="r"><b>${rp(r.l.qty * r.l.cost)}</b></div></div>`).join('')}</div>
+    <div class="paytot"><small>Total pembelian</small><b>${rp(beliTotal())}</b></div>
+    <p class="muted">Setelah disimpan, stok semua barang di atas bertambah dan harga beli terbaru dicatat.</p>
+    <div class="btnrow"><button class="btn ghost" id="no">Kembali</button><button class="btn pri" id="ok">Bayar &amp; simpan</button></div>`, {
+    onMount: (m, close) => {
+      $('#no', m).onclick = close;
+      $('#ok', m).onclick = async () => {
+        if (rows.some(r => r.l.exp && r.l.exp < todayStr()) && !(await ask('Ada tanggal kedaluwarsa yang sudah lewat. Tetap simpan?', 'Tetap simpan'))) return;
+        try {
+          const now = Date.now();
+          await addEvents(rows.map((r, i) => ({ id: uid(), ts: now + i, itemId: r.it.id, q: r.l.qty * r.u.n, exp: r.l.exp || null, kind: 'IN', unit: r.u.name, uq: r.l.qty, cost: r.l.cost })));
+          for (const r of rows) if (r.l.cost > 0) { r.it.buy = Math.round(r.l.cost / r.u.n * 100) / 100; await saveItem(r.it); }
+          const n = rows.length, tot = beliTotal(); BELI = []; close();
+          toast('Pembelian tersimpan ✅ ' + n + ' barang · ' + rp(tot), 4000); render();
+        } catch (e) { toast('Gagal menyimpan: ' + (e.message || e), 6000); }
+      };
+    },
+  });
+}
 function viewMasuk() {
-  const v = $('#view'); const sel = S.masuk;
-  if (!sel) {
-    const t0 = new Date(todayStr() + 'T00:00:00').getTime(); const rows = [];
-    for (const [id, evs] of S.evBy) for (const e of evs) if (e.kind === 'IN' && e.ts >= t0 && !e.demo) rows.push(e);
-    rows.sort((a, b) => b.ts - a.ts);
-    v.innerHTML = `<h2>Barang Masuk</h2><p class="muted">Cari atau scan barang yang baru datang. Tanggal kedaluwarsa dicatat per kiriman.</p>
-      <div class="searchrow"><input id="q" type="search" placeholder="Ketik nama atau scan barcode" autocomplete="off"><button class="btn sq" id="scan" aria-label="Scan kamera">📷</button></div>
-      <button class="btn ghost full" id="nota" style="margin-top:8px">📷 Masuk dari foto nota (pakai Gem)</button>
-      <div id="sugg"></div>
-      <h3>Masuk hari ini (${rows.length})</h3>
-      ${rows.length ? rows.slice(0, 20).map(e => { const it = S.items.get(e.itemId); return it ? `<div class="ir"><div><span class="n">${esc(it.name)}</span><small>${fmtTime(e.ts)}${e.exp ? ' · ED ' + fmtDate(e.exp) : ''}</small></div><div class="r"><b>+${e.uq} ${esc(e.unit)}</b><br><button class="btn sm ghost" data-mi="${e.id}">Ubah</button> <button class="btn sm red" data-md="${e.id}">Hapus</button></div></div>` : ''; }).join('') : '<div class="empty">Belum ada barang masuk hari ini.</div>'}`;
-    $('#nota').onclick = notaDialog;
-    const evOf = id => rows.find(x => x.id === id);
-    $$('[data-mi]').forEach(b => b.onclick = () => masukEdit(evOf(b.dataset.mi)));
-    $$('[data-md]').forEach(b => b.onclick = () => masukDelete(evOf(b.dataset.md)));
-    const pick = it => { S.masuk = { it, k: 'S' }; viewMasuk(); };
-    bindSearch(v, {
-      onPick: pick, onScan: hit => { S.masuk = { it: hit.it, k: hit.u }; viewMasuk(); },
-      onNew: (val, isCode) => openItemForm(null, isCode || /^\d{6,}$/.test(val) ? { barcode: val } : { name: val }, it => { S.masuk = { it, k: 'S' }; viewMasuk(); }),
-    });
-    return;
-  }
-  const it = sel.it; const us = unitsOf(it); const st = itemState(it);
-  const u0 = us.find(x => x.k === sel.k) || us[0];
-  v.innerHTML = `<h2>${esc(it.name)}</h2>
-    <p class="muted">Stok sekarang: <b>${esc(fmtQty(it, st.qty))}</b>${st.days !== null ? ' · ED terdekat ' + fmtDate(st.batches.find(b => b.exp).exp) : ''}</p>
-    <div class="card">
-      <div class="grid2"><div><label>Jumlah datang</label><input id="m_qty" type="number" inputmode="numeric" min="1" value="1"></div>
-      <div><label>Satuan</label><select id="m_unit">${us.map(u => `<option value="${u.k}" ${u.k === u0.k ? 'selected' : ''}>${esc(u.name)}${u.n > 1 ? ' (isi ' + u.n + ')' : ''}</option>`).join('')}</select></div></div>
-      <label>Harga beli per <span id="m_un">${esc(u0.name)}</span> (boleh dikosongkan)</label><input id="m_cost" type="number" inputmode="numeric" min="0" value="${it.buy ? Math.round(it.buy * u0.n) : ''}">
-      <label>Tanggal kedaluwarsa (kosongkan kalau tidak ada)</label><input id="m_exp" type="date">
-      <div class="quick"><button class="btn sm ghost" data-m="1">+1 bln</button><button class="btn sm ghost" data-m="3">+3 bln</button><button class="btn sm ghost" data-m="6">+6 bln</button><button class="btn sm ghost" data-m="12">+1 thn</button><button class="btn sm ghost" data-m="24">+2 thn</button></div>
-    </div>
-    <div class="btnrow"><button class="btn ghost" id="cancel">Batal</button><button class="btn pri" id="save">Simpan barang masuk</button></div>`;
-  const unitSel = $('#m_unit');
-  unitSel.onchange = () => { const u = us.find(x => x.k === unitSel.value); $('#m_un').textContent = u.name; $('#m_cost').value = it.buy ? Math.round(it.buy * u.n) : ''; };
-  $$('[data-m]').forEach(b => b.onclick = () => { $('#m_exp').value = addMonths(todayStr(), +b.dataset.m); });
-  $('#cancel').onclick = () => { S.masuk = null; viewMasuk(); };
-  $('#save').onclick = async () => {
-    const qty = Math.round(num($('#m_qty').value)); if (qty < 1) { toast('Isi jumlah barang yang datang.'); return; }
-    const u = us.find(x => x.k === unitSel.value); const cost = num($('#m_cost').value); const exp = $('#m_exp').value || null;
-    if (exp && exp < todayStr() && !(await ask('Tanggal kedaluwarsa sudah lewat. Tetap simpan?', 'Tetap simpan'))) return;
-    try {
-      await addEvents([{ id: uid(), ts: Date.now(), itemId: it.id, q: qty * u.n, exp, kind: 'IN', unit: u.name, uq: qty, cost }]);
-      if (cost > 0) { it.buy = Math.round(cost / u.n * 100) / 100; await saveItem(it); }
-      toast('Tersimpan ✅ ' + it.name + ' +' + qty + ' ' + u.name, 3000);
-      S.masuk = null; viewMasuk();
-    } catch (e) { toast('Gagal menyimpan: ' + (e.message || e), 6000); }
-  };
+  const v = $('#view');
+  const t0 = new Date(todayStr() + 'T00:00:00').getTime(); const rows = [];
+  for (const [id, evs] of S.evBy) for (const e of evs) if (e.kind === 'IN' && e.ts >= t0 && !e.demo) rows.push(e);
+  rows.sort((a, b) => b.ts - a.ts);
+  v.innerHTML = `<h2>Pembelian</h2><p class="muted">Scan atau ketik nama produk yang dibeli. Boleh banyak barang, lalu tekan <b>Bayar</b>. Produk yang belum ada: input dulu di menu <b>Produk</b>.</p>
+    <div class="searchrow"><input id="q" type="search" placeholder="Ketik nama atau scan barcode" autocomplete="off"><button class="btn sq" id="scan" aria-label="Scan kamera">📷</button></div>
+    <div id="sugg"></div>
+    <div id="blines"></div>
+    <button class="btn ghost full" id="nota" style="margin-top:8px">📷 Masuk dari foto nota (pakai Gem)</button>
+    <h3>Pembelian hari ini (${rows.length})</h3>
+    ${rows.length ? rows.slice(0, 20).map(e => { const it = S.items.get(e.itemId); return it ? `<div class="ir"><div><span class="n">${esc(it.name)}</span><small>${fmtTime(e.ts)}${e.exp ? ' · ED ' + fmtDate(e.exp) : ''}</small></div><div class="r"><b>+${e.uq} ${esc(e.unit)}</b><br><button class="btn sm ghost" data-mi="${e.id}">Ubah</button> <button class="btn sm red" data-md="${e.id}">Hapus</button></div></div>` : ''; }).join('') : '<div class="empty">Belum ada pembelian hari ini.</div>'}
+    <div id="beliBar" class="bar"></div>`;
+  $('#nota').onclick = notaDialog;
+  const evOf = id => rows.find(x => x.id === id);
+  $$('[data-mi]').forEach(b => b.onclick = () => masukEdit(evOf(b.dataset.mi)));
+  $$('[data-md]').forEach(b => b.onclick = () => masukDelete(evOf(b.dataset.md)));
+  bindSearch(v, { onPick: it => beliAdd(it, 'S'), onScan: hit => beliAdd(hit.it, hit.u) });
+  const list = $('#blines');
+  const lineOf = e => { const ln = e.target.closest('.line'); return ln ? BELI.find(x => x.id === ln.dataset.l) : null; };
+  list.addEventListener('click', e => {
+    const l = lineOf(e); if (!l) return; const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'del') BELI = BELI.filter(x => x !== l); else if (act === 'inc') l.qty++; else if (act === 'dec') l.qty = Math.max(1, l.qty - 1);
+    else if (act === 'm6') l.exp = addMonths(todayStr(), 6); else if (act === 'm12') l.exp = addMonths(todayStr(), 12); else return;
+    fillBeli();
+  });
+  list.addEventListener('input', e => {
+    const l = lineOf(e); if (!l) return; const a = e.target.dataset.act;
+    if (a === 'qty') l.qty = Math.max(1, Math.round(num(e.target.value)) || 1);
+    else if (a === 'cost') l.cost = Math.max(0, num(e.target.value));
+    else if (a === 'exp') { l.exp = e.target.value; return; } else return;
+    const sub = e.target.closest('.line').querySelector('.sub'); if (sub) sub.textContent = rp(l.qty * l.cost); updateBeliBar();
+  });
+  list.addEventListener('change', e => {
+    const l = lineOf(e); if (!l || e.target.dataset.act !== 'unit') return;
+    const it = S.items.get(l.itemId); const u = unitsOf(it).find(x => x.k === e.target.value); l.u = u.k; l.cost = it.buy ? Math.round(it.buy * u.n) : 0; fillBeli();
+  });
+  fillBeli();
 }
 
 /* ======================= STOK ======================= */
@@ -453,11 +463,11 @@ function stokDetail(it) {
     <div class="sec">Riwayat terakhir</div>
     ${evs.length ? `<table>${evs.map(e => `<tr><td>${fmtTime(e.ts)}</td><td>${label[e.kind] || e.kind}</td><td>${e.q > 0 ? '+' : '−'}${esc(fmtQty(it, Math.abs(e.q)))}</td></tr>`).join('')}</table>` : '<p class="muted">Belum ada riwayat.</p>'}
     <div class="btnrow"><button class="btn ghost" id="edit">Ubah barang</button><button class="btn pri" id="count">Hitung ulang stok</button></div>
-    <div class="btnrow"><button class="btn ghost" id="in">Barang masuk</button><button class="btn ghost" id="x">Tutup</button></div>`, {
+    <div class="btnrow"><button class="btn ghost" id="in">Tambah ke pembelian</button><button class="btn ghost" id="x">Tutup</button></div>`, {
     onMount: (m, close) => {
       $('#x', m).onclick = close;
       $('#edit', m).onclick = () => { close(); openItemForm(it, null, () => render()); };
-      $('#in', m).onclick = () => { close(); S.masuk = { it, k: 'S' }; go('masuk'); };
+      $('#in', m).onclick = () => { close(); beliAdd(it, 'S'); go('masuk'); };
       $('#count', m).onclick = () => { close(); countDialog(it); };
     },
   });
@@ -486,9 +496,11 @@ function countDialog(it) {
 /* ======================= BARANG (KATALOG) ======================= */
 let BQ = '', BLIM = 60;
 function viewBarang() {
-  $('#view').innerHTML = `<h2>Barang <span class="muted" style="font-weight:400">(${S.items.size.toLocaleString('id-ID')} jenis)</span></h2>
-    <div class="searchrow"><input id="q" type="search" placeholder="Cari nama, alias, atau barcode" value="${esc(BQ)}" autocomplete="off"><button class="btn sq" id="scan" aria-label="Scan kamera">📷</button></div>
-    <button class="btn pri full" id="add">➕ Barang baru</button><div id="list" style="margin-top:8px"></div>`;
+  $('#view').innerHTML = `<h2>Produk <span class="muted" style="font-weight:400">(${S.items.size.toLocaleString('id-ID')} jenis)</span></h2>
+    <p class="muted">Input produk baru di sini: nama, barcode, harga ecer, pak, dus. Produk harus ada di sini sebelum bisa dibeli (menu Pembelian) atau dijual (menu Transaksi).</p>
+    <button class="btn pri full" id="add">➕ Produk baru</button>
+    <div class="searchrow" style="margin-top:10px"><input id="q" type="search" placeholder="Cari produk: nama, alias, atau barcode" value="${esc(BQ)}" autocomplete="off"><button class="btn sq" id="scan" aria-label="Scan kamera">📷</button></div>
+    <div id="list" style="margin-top:8px"></div>`;
   const draw = () => {
     const toks = BQ.toLowerCase().split(/\s+/).filter(Boolean);
     const rows = toks.length ? S.list.filter(x => toks.every(t => x.hay.includes(t))) : S.list;
@@ -496,7 +508,7 @@ function viewBarang() {
     $('#list').innerHTML = (shown.length ? shown.map(({ it }) => {
       const us = unitsOf(it);
       return `<button class="ir" data-id="${it.id}"><div><span class="n">${it.fav ? '⭐ ' : ''}${esc(it.name)}</span><small>${esc(it.barcode || 'tanpa barcode')}</small></div><div class="r"><b>${us.map(u => rp(u.price)).join(' · ')}</b><small>${us.map(u => esc(u.name)).join(' · ')}</small></div></button>`;
-    }).join('') : `<div class="empty">${S.items.size ? 'Tidak ada yang cocok.' : 'Belum ada barang.<br>Tekan "Barang baru", atau isi data contoh / impor file di menu Lainnya.'}</div>`) +
+    }).join('') : `<div class="empty">${S.items.size ? 'Tidak ada yang cocok.' : 'Belum ada produk.<br>Tekan "Produk baru", atau isi data contoh / impor file di menu Lainnya.'}</div>`) +
       (rows.length > BLIM ? `<button class="btn full ghost" id="more">Tampilkan lagi (${rows.length - BLIM} lagi)</button>` : '');
     $$('#list .ir').forEach(b => b.onclick = () => openItemForm(S.items.get(b.dataset.id), null, () => viewBarang()));
     const mo = $('#more'); if (mo) mo.onclick = () => { BLIM += 100; draw(); };
@@ -513,7 +525,7 @@ function viewBarang() {
 function openItemForm(it, pre, onDone) {
   const isNew = !it; const d = it || Object.assign({ name: '', barcode: '', bcM: '', bcB: '', alias: '', cat: '', uS: 'pcs', uM: 'pak', uB: 'dus', midQty: 0, bigQty: 0, buy: 0, pS: 0, pM: 0, pB: 0, min: 0, fav: false }, pre || {});
   const val = v => (v === 0 || v === undefined || v === null ? '' : esc(v));
-  modal(`<h3>${isNew ? 'Barang baru' : 'Ubah barang'}</h3>
+  modal(`<h3>${isNew ? 'Produk baru' : 'Ubah produk'}</h3>
     <div class="sec">Identitas</div>
     <label>Nama barang</label><input id="f_name" value="${esc(d.name)}" autocomplete="off">
     <label>Barcode satuan kecil / ecer</label><div class="searchrow"><input id="f_bc" inputmode="numeric" value="${esc(d.barcode)}" autocomplete="off"><button class="btn sq" data-scan="f_bc" type="button">📷</button></div>
@@ -534,7 +546,6 @@ function openItemForm(it, pre, onDone) {
     <p class="muted" id="f_hint"></p>
     <div class="sec">Lainnya</div>
     <label>Stok minimum (dalam satuan ecer, untuk peringatan hampir habis)</label><input id="f_min" type="number" inputmode="numeric" min="0" value="${val(d.min)}">
-    <label style="display:flex;gap:10px;align-items:center;margin-top:14px"><input id="f_fav" type="checkbox" style="width:24px;min-height:24px" ${d.fav ? 'checked' : ''}> Tombol cepat di layar Jual</label>
     <div class="btnrow"><button class="btn ghost" id="cancel">Batal</button><button class="btn pri" id="save">Simpan</button></div>
     ${isNew ? '' : '<button class="btn full red" id="del" style="margin-top:10px">Hapus barang ini</button>'}`, {
     onMount: (m, close) => {
@@ -564,7 +575,7 @@ function openItemForm(it, pre, onDone) {
           uS: g('f_uS').value.trim() || 'pcs', uM: g('f_uM').value.trim() || 'pak', uB: g('f_uB').value.trim() || 'dus',
           midQty: Math.round(num(g('f_mq').value)), bigQty: Math.round(num(g('f_bq').value)),
           buy: num(g('f_buy').value), pS: num(g('f_pS').value), pM: num(g('f_pM').value), pB: num(g('f_pB').value),
-          min: Math.round(num(g('f_min').value)), fav: g('f_fav').checked };
+          min: Math.round(num(g('f_min').value)) };
         let autoCode = false; if (isNew && !o.barcode) { o.barcode = nextInternalCode(); autoCode = true; } // barang tanpa barcode: buatkan kode sendiri
         if (o.midQty < 2) { o.midQty = 0; o.pM = 0; o.bcM = ''; }
         if (o.bigQty < 2) { o.bigQty = 0; o.pB = 0; o.bcB = ''; }

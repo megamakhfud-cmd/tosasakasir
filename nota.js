@@ -152,7 +152,7 @@ function notaDialog() {
             evs.push({ id: uid(), ts: now, itemId: it.id, q: r.qty * u.n, exp: r.exp, kind: 'IN', unit: u.name, uq: r.qty, cost: r.cost || 0, src: 'nota' });
           }
           await addEvents(evs);
-          cl(); toast(`Masuk ${evs.length} barang ✅${baru ? ` (${baru} barang baru: cek harga jualnya di Daftar Barang)` : ''}`, 6000); render();
+          cl(); toast(`Masuk ${evs.length} barang ✅${baru ? ` (${baru} barang baru: cek harga jualnya di menu Produk)` : ''}`, 6000); render();
         } catch (e) { toast('Gagal menyimpan: ' + (e.message || e), 7000); }
       };
     },
