@@ -1,10 +1,10 @@
 'use strict';
-/* ===== Retur barang =====
+/* ===== Return barang =====
    Dua arah, disimpan di toko 'returns':
    CUST = pembeli mengembalikan barang  -> stok +1 (kalau masih bagus), uang dikembalikan tunai atau memotong kasbon
    SUP  = barang dikembalikan ke supplier -> stok berkurang, uang kembali / tukar barang
    { id, ts, type, itemId, name, unit, n, qty, value, cost, cond, pay, custId, supplier, note }
-   Kejadian stok: kind 'RETUR' (masuk) dan 'RETURSUP' (keluar), ref = id retur. */
+   Kejadian stok: kind 'RETUR' (masuk) dan 'RETURSUP' (keluar), ref = id return. */
 const RT = { tab: 'CUST' };
 const retLabel = { TUNAI: 'uang tunai dikembalikan', KASBON: 'potong kasbon', UANG: 'uang kembali dari supplier', TUKAR: 'ditukar barang', POTONG: 'potong tagihan supplier' };
 
@@ -13,7 +13,7 @@ async function saveRetur(r, custLedger) {
   const ops = [{ s: 'returns', put: r }]; const evs = []; let led = null;
   if (r.type === 'CUST' && r.cond === 'BAIK') evs.push({ id: uid(), ts: r.ts, itemId: it.id, q: base, exp: r.exp || null, kind: 'RETUR', ref: r.id, unit: r.unit, uq: r.qty, cost: it.buy || 0 });
   if (r.type === 'SUP') evs.push({ id: uid(), ts: r.ts, itemId: it.id, q: -base, exp: null, kind: 'RETURSUP', ref: r.id, unit: r.unit, uq: r.qty });
-  if (custLedger) { led = { id: uid(), ts: r.ts, custId: r.custId, type: 'BAYAR', amount: r.value, note: 'Retur ' + r.name + ' ×' + r.qty, saleId: null, retId: r.id }; ops.push({ s: 'ledger', put: led }); }
+  if (custLedger) { led = { id: uid(), ts: r.ts, custId: r.custId, type: 'BAYAR', amount: r.value, note: 'Return ' + r.name + ' ×' + r.qty, saleId: null, retId: r.id }; ops.push({ s: 'ledger', put: led }); }
   await addEvents(evs, ops);
   S.returns.unshift(r); if (led) S.ledger.push(led);
 }
@@ -39,35 +39,35 @@ function returReport(from, to) {
   return o;
 }
 
-/* ---------- Layar Retur ---------- */
+/* ---------- Layar Return ---------- */
 function viewRetur() {
   const t0 = new Date(todayStr() + 'T00:00:00').getTime();
   const list = S.returns.filter(r => r.type === RT.tab);
   const today = list.filter(r => r.ts >= t0);
-  $('#view').innerHTML = `<h2>Retur barang</h2>
+  $('#view').innerHTML = `<h2>Return barang</h2>
     <div class="chips"><button data-t="CUST" class="${RT.tab === 'CUST' ? 'on' : ''}">↩️ Dari pembeli</button><button data-t="SUP" class="${RT.tab === 'SUP' ? 'on' : ''}">🚚 Ke supplier</button></div>
     <p class="muted">${RT.tab === 'CUST' ? 'Pembeli mengembalikan barang: stok bertambah lagi (kalau masih bagus) dan uangnya dikembalikan atau memotong kasbon.' : 'Barang rusak / kedaluwarsa dikembalikan ke supplier atau sales: stok berkurang, dicatat uang kembali atau tukar barang.'}</p>
-    <button class="btn pri full" id="new">➕ Catat retur ${RT.tab === 'CUST' ? 'dari pembeli' : 'ke supplier'}</button>
-    <div class="sec">Hari ini: ${today.length} retur${today.length ? ' · ' + rp(today.reduce((s, r) => s + r.value, 0)) : ''}</div>
+    <button class="btn pri full" id="new">➕ Catat return ${RT.tab === 'CUST' ? 'dari pembeli' : 'ke supplier'}</button>
+    <div class="sec">Hari ini: ${today.length} return${today.length ? ' · ' + rp(today.reduce((s, r) => s + r.value, 0)) : ''}</div>
     <div id="rl"></div>`;
   $$('[data-t]').forEach(b => b.onclick = () => { RT.tab = b.dataset.t; viewRetur(); });
   $('#new').onclick = () => returItemPick(RT.tab);
-  $('#rl').innerHTML = list.length ? list.slice(0, 60).map(r => `<button class="ir" data-id="${r.id}"><div><span class="n">${esc(r.name)} ×${r.qty} ${esc(r.unit)}</span><small>${fmtTime(r.ts)} · ${r.type === 'CUST' ? (r.cond === 'RUSAK' ? 'rusak, stok tidak bertambah' : 'bagus, stok kembali') : esc(r.supplier || 'supplier')} · ${retLabel[r.pay]}</small></div><div class="r"><b>${r.pay === 'TUKAR' ? 'tukar' : rp(r.value)}</b></div></button>`).join('') : '<div class="empty">Belum ada retur.</div>';
+  $('#rl').innerHTML = list.length ? list.slice(0, 60).map(r => `<button class="ir" data-id="${r.id}"><div><span class="n">${esc(r.name)} ×${r.qty} ${esc(r.unit)}</span><small>${fmtTime(r.ts)} · ${r.type === 'CUST' ? (r.cond === 'RUSAK' ? 'rusak, stok tidak bertambah' : 'bagus, stok kembali') : esc(r.supplier || 'supplier')} · ${retLabel[r.pay]}</small></div><div class="r"><b>${r.pay === 'TUKAR' ? 'tukar' : rp(r.value)}</b></div></button>`).join('') : '<div class="empty">Belum ada return.</div>';
   $$('#rl .ir').forEach(b => b.onclick = () => returDetail(b.dataset.id));
 }
 function returDetail(id) {
   const r = S.returns.find(x => x.id === id); if (!r) return;
   const c = r.custId ? S.cust.get(r.custId) : null;
-  modal(`<h3>${r.type === 'CUST' ? 'Retur pembeli' : 'Retur ke supplier'}</h3>
+  modal(`<h3>${r.type === 'CUST' ? 'Return pembeli' : 'Return ke supplier'}</h3>
     <div class="card"><b>${esc(r.name)}</b> ×${r.qty} ${esc(r.unit)}<br><span class="muted">${fmtTime(r.ts)}</span><br>
     ${r.type === 'CUST' ? `Kondisi: ${r.cond === 'BAIK' ? 'bagus (stok kembali)' : 'rusak (stok tidak kembali)'}<br>` : `Supplier: ${esc(r.supplier || '-')}<br>`}
     ${retLabel[r.pay]}${r.pay === 'TUKAR' ? '' : ': <b>' + rp(r.value) + '</b>'}${c ? '<br>Pelanggan: ' + esc(c.name) : ''}${r.note ? '<br>Catatan: ' + esc(r.note) : ''}</div>
-    <div class="btnrow"><button class="btn ghost" id="x">Tutup</button><button class="btn red" id="del">Batalkan retur</button></div>`, {
+    <div class="btnrow"><button class="btn ghost" id="x">Tutup</button><button class="btn red" id="del">Batalkan return</button></div>`, {
     onMount: (m, close) => {
       $('#x', m).onclick = close;
       $('#del', m).onclick = async () => {
-        if (!(await ask('Batalkan retur ini? Stok' + (r.pay === 'KASBON' ? ' dan potongan kasbon' : '') + ' dikembalikan seperti semula.', 'Batalkan retur', true))) return;
-        await batalRetur(r); close(); toast('Retur dibatalkan.'); viewRetur();
+        if (!(await ask('Batalkan return ini? Stok' + (r.pay === 'KASBON' ? ' dan potongan kasbon' : '') + ' dikembalikan seperti semula.', 'Batalkan return', true))) return;
+        await batalRetur(r); close(); toast('Return dibatalkan.'); viewRetur();
       };
     },
     onClose: () => { if (TAB === 'retur') viewRetur(); },
@@ -96,12 +96,12 @@ function returItemPick(type) {
   });
 }
 
-/* ---------- Isi data retur ---------- */
+/* ---------- Isi data return ---------- */
 function returDialog(type, it) {
   const units = unitsOf(it); const cust = type === 'CUST';
   const st = itemState(it);
   let custId = null;
-  modal(`<h3>${cust ? '↩️ Retur pembeli' : '🚚 Retur ke supplier'}</h3>
+  modal(`<h3>${cust ? '↩️ Return pembeli' : '🚚 Return ke supplier'}</h3>
     <div class="card"><b>${esc(it.name)}</b><br><span class="muted">stok sekarang ${esc(fmtQty(it, st.qty))}</span></div>
     <label>Jumlah</label><div class="btnrow"><input id="q" type="number" inputmode="numeric" min="1" value="1"><select id="u">${units.map(u => `<option value="${u.k}">${esc(u.name)}</option>`).join('')}</select></div>
     ${cust ? `<label>Kondisi barang</label><select id="cd"><option value="BAIK">Masih bagus → stok bertambah lagi</option><option value="RUSAK">Rusak / tidak bisa dijual → stok tidak bertambah</option></select>
@@ -141,15 +141,15 @@ function returDialog(type, it) {
             if (!custId) { toast('Pilih pelanggan yang kasbonnya dipotong.'); return; }
             const bal = custBal(custId);
             if (bal < 1) { toast('Pelanggan ini tidak punya kasbon. Pilih "Tunai".', 4000); return; }
-            if (value > bal) { toast('Nilai retur melebihi kasbon (' + rp(bal) + '). Kurangi nilainya atau kembalikan tunai.', 5000); return; }
+            if (value > bal) { toast('Nilai return melebihi kasbon (' + rp(bal) + '). Kurangi nilainya atau kembalikan tunai.', 5000); return; }
             r.custId = custId; led = true;
           }
         } else {
-          if (st.qty < qty * u.n) { toast('Stok hanya ' + fmtQty(it, Math.max(0, st.qty)) + ', kurang dari jumlah retur.', 4500); return; }
+          if (st.qty < qty * u.n) { toast('Stok hanya ' + fmtQty(it, Math.max(0, st.qty)) + ', kurang dari jumlah return.', 4500); return; }
           r.supplier = $('#sp', m).value.trim(); if (r.supplier) await setMeta('lastSupplier', r.supplier);
         }
         await saveRetur(r, led); close();
-        toast('Retur tercatat ✅' + (cust && r.cond === 'RUSAK' ? ' (stok tidak bertambah)' : ''), 3500);
+        toast('Return tercatat ✅' + (cust && r.cond === 'RUSAK' ? ' (stok tidak bertambah)' : ''), 3500);
         if (TAB === 'retur') viewRetur();
       };
     },
@@ -159,17 +159,17 @@ function returDialog(type, it) {
 /* ---------- Bagian laporan ---------- */
 function returHTML(o) {
   const c = o.cust, s = o.sup;
-  if (!o.list.length) return `<h3>Retur Barang</h3><p class="muted">Tidak ada retur pada periode ini.</p>`;
-  return `<h3>Retur Barang</h3><div class="tw"><table class="rt"><tbody>
-    <tr><td><b>Retur dari pembeli</b> (${c.n}×)</td><td class="n"><b>${rp(c.nilai)}</b></td></tr>
+  if (!o.list.length) return `<h3>Return Barang</h3><p class="muted">Tidak ada return pada periode ini.</p>`;
+  return `<h3>Return Barang</h3><div class="tw"><table class="rt"><tbody>
+    <tr><td><b>Return dari pembeli</b> (${c.n}×)</td><td class="n"><b>${rp(c.nilai)}</b></td></tr>
     <tr><td>&nbsp;&nbsp;dikembalikan tunai</td><td class="n">${rp(c.tunai)}</td></tr>
     <tr><td>&nbsp;&nbsp;memotong kasbon</td><td class="n">${rp(c.kasbon)}</td></tr>
     ${c.rusak ? `<tr><td>&nbsp;&nbsp;barang rusak (${c.rusak}×), rugi modal</td><td class="n dn">${rp(c.rugi)}</td></tr>` : ''}
-    <tr><td><b>Retur ke supplier</b> (${s.n}×)</td><td class="n"><b>${rp(s.modal)}</b> <small>(modal)</small></td></tr>
+    <tr><td><b>Return ke supplier</b> (${s.n}×)</td><td class="n"><b>${rp(s.modal)}</b> <small>(modal)</small></td></tr>
     <tr><td>&nbsp;&nbsp;uang kembali / potongan</td><td class="n">${rp(s.uang)}</td></tr>
     ${s.tukar ? `<tr><td>&nbsp;&nbsp;ditukar barang (${s.tukar}×)</td><td class="n">—</td></tr>` : ''}
   </tbody></table></div>
   <div class="tw"><table class="rt"><thead><tr><th>Tanggal</th><th>Barang</th><th>Jenis</th><th class="n">Nilai</th></tr></thead><tbody>
     ${o.list.slice(0, 40).map(r => `<tr><td>${fmtDate(dstr(new Date(r.ts)))}</td><td>${esc(r.name)} ×${r.qty} ${esc(r.unit)}</td><td>${r.type === 'CUST' ? 'Pembeli' : 'Supplier'}${r.cond === 'RUSAK' ? ' (rusak)' : ''}</td><td class="n">${r.pay === 'TUKAR' ? 'tukar' : rp(r.value)}</td></tr>`).join('')}
-  </tbody></table></div>${o.list.length > 40 ? '<p class="muted">40 retur terbaru. Semua ada di file Excel.</p>' : ''}`;
+  </tbody></table></div>${o.list.length > 40 ? '<p class="muted">40 return terbaru. Semua ada di file Excel.</p>' : ''}`;
 }

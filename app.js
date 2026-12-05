@@ -168,7 +168,7 @@ function viewBeranda() {
       <button class="tl" data-go="laporan"><span>📄</span>Laporan & Cetak</button>
       <button class="tl" data-go="tren"><span>📈</span>Tren Penjualan</button>
       <button class="tl" data-go="kasbon"><span>📒</span>Kasbon${totalPiutang() > 0 ? ' <small>' + rp(totalPiutang()) + '</small>' : ''}</button>
-      <button class="tl" data-go="retur"><span>↩️</span>Retur Barang</button>
+      <button class="tl" data-go="retur"><span>↩️</span>Return Barang</button>
       <button class="tl" data-go="opname"><span>🧮</span>Stok Opname${S.meta.opname ? ' <small>(berjalan)</small>' : ''}</button>
     </div>
     ${S.items.size === 0 ? `<div class="card"><b>Mulai di sini</b><p class="muted">Belum ada barang. Pilih salah satu:</p>
@@ -427,7 +427,7 @@ function stokDetail(it) {
   if (!it) return;
   const st = itemState(it);
   const evs = (S.evBy.get(it.id) || []).slice().sort((a, b) => b.ts - a.ts).slice(0, 12);
-  const label = { IN: 'Masuk', SALE: 'Jual', ADJ: 'Hitung ulang', OPEN: 'Stok awal periode', RETUR: 'Retur pembeli', RETURSUP: 'Retur ke supplier' };
+  const label = { IN: 'Masuk', SALE: 'Jual', ADJ: 'Hitung ulang', OPEN: 'Stok awal periode', RETUR: 'Return pembeli', RETURSUP: 'Return ke supplier' };
   modal(`<h3>${esc(it.name)}</h3>
     <p class="muted">${esc(it.barcode || 'tanpa barcode')}${it.cat ? ' · ' + esc(it.cat) : ''}<br>Stok: <b style="font-size:18px;color:var(--ink)">${esc(fmtQty(it, st.qty))}</b>${it.min ? ' · minimum ' + esc(fmtQty(it, it.min)) : ''}</p>
     <div class="sec">Per kiriman (ED terdekat keluar duluan)</div>

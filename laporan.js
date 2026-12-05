@@ -90,11 +90,11 @@ function kasHTML(k) {
     <tr><td>&nbsp;&nbsp;− dicatat sebagai kasbon (${k.trxKasbon} transaksi)</td><td class="n">${rp(k.kasbon)}</td></tr>
     <tr><td><b>Uang tunai dari penjualan</b></td><td class="n"><b>${rp(k.tunai)}</b></td></tr>
     <tr><td>+ Pembayaran kasbon diterima (${k.nBayar}×)</td><td class="n">${rp(k.bayar - k.returKasbon)}</td></tr>
-    ${k.returTunai ? `<tr><td>− Uang retur dikembalikan ke pembeli</td><td class="n">${rp(k.returTunai)}</td></tr>` : ''}
-    ${k.supUang ? `<tr><td>+ Uang kembali dari supplier (retur)</td><td class="n">${rp(k.supUang)}</td></tr>` : ''}
+    ${k.returTunai ? `<tr><td>− Uang return dikembalikan ke pembeli</td><td class="n">${rp(k.returTunai)}</td></tr>` : ''}
+    ${k.supUang ? `<tr><td>+ Uang kembali dari supplier (return)</td><td class="n">${rp(k.supUang)}</td></tr>` : ''}
     <tr><td><b>Total uang masuk</b></td><td class="n"><b>${rp(k.uangMasuk)}</b></td></tr>
   </tbody></table></div>
-  <p class="muted">Kasbon: awal periode ${rp(k.awal)} + kasbon baru ${rp(k.kasbon + k.manual)}${k.manual ? ' (termasuk catatan manual ' + rp(k.manual) + ')' : ''} − dibayar${k.returKasbon ? ' (termasuk potongan retur ' + rp(k.returKasbon) + ')' : ''} ${rp(k.bayar)} = <b>${rp(k.akhir)}</b> belum dibayar di akhir periode${k.cocok ? '' : ' ⚠️ (selisih hitungan, cek riwayat)'}.</p>
+  <p class="muted">Kasbon: awal periode ${rp(k.awal)} + kasbon baru ${rp(k.kasbon + k.manual)}${k.manual ? ' (termasuk catatan manual ' + rp(k.manual) + ')' : ''} − dibayar${k.returKasbon ? ' (termasuk potongan return ' + rp(k.returKasbon) + ')' : ''} ${rp(k.bayar)} = <b>${rp(k.akhir)}</b> belum dibayar di akhir periode${k.cocok ? '' : ' ⚠️ (selisih hitungan, cek riwayat)'}.</p>
   ${k.days.length ? `<div class="tw"><table class="rt"><thead><tr><th>Tanggal</th><th class="n">Tunai jual</th><th class="n">Bayar kasbon</th><th class="n">Kasbon baru</th></tr></thead><tbody>
     ${k.days.slice(-31).map(d => `<tr><td>${fmtDate(d.d)}</td><td class="n">${rp(d.tunai)}</td><td class="n">${rp(d.bayar)}</td><td class="n">${rp(d.kasbon + d.manual)}</td></tr>`).join('')}
     </tbody></table></div>${k.days.length > 31 ? '<p class="muted">Menampilkan 31 hari terakhir. Semua hari ada di file Excel.</p>' : ''}` : ''}
