@@ -663,7 +663,7 @@ async function showInfo() {
   try { if (navigator.storage?.estimate) { const e = await navigator.storage.estimate(); usage = `${(e.usage / 1048576).toFixed(1)} MB terpakai`; } } catch (e) { }
   try { if (navigator.storage?.persisted) persisted = (await navigator.storage.persisted()) ? 'Penyimpanan dilindungi ✅' : 'Penyimpanan belum dilindungi (cadangkan rutin)'; } catch (e) { }
   if (!$('#info')) return;
-  el.innerHTML = `${APP_NAME} ${APP_VER}<br>${S.items.size.toLocaleString('id-ID')} barang · ${S.sales.length.toLocaleString('id-ID')} penjualan<br>${usage}${usage && persisted ? ' · ' : ''}${persisted}<br>Mode: simpan di HP (tanpa server). Sinkron ke server menyusul di tahap berikutnya.`;
+  el.innerHTML = `${APP_NAME} · <b>versi ${VERSION_LABEL}</b><br>${S.items.size.toLocaleString('id-ID')} barang · ${S.sales.length.toLocaleString('id-ID')} penjualan<br>${usage}${usage && persisted ? ' · ' : ''}${persisted}<br>Mode: simpan di HP (tanpa server). Sinkron ke server menyusul di tahap berikutnya.`;
 }
 
 /* ======================= MULAI ======================= */
@@ -679,6 +679,13 @@ async function boot() {
   if (S.meta.pin) { $('#view').innerHTML = ''; await showLock(); }
   render();
   try { navigator.storage?.persist && navigator.storage.persist(); } catch (e) { }
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const had = !!navigator.serviceWorker.controller; // ada versi lama yang sedang dipakai?
+    navigator.serviceWorker.addEventListener('controllerchange', () => { // versi baru siap: muat ulang kalau tidak sedang bekerja
+      if (!had || window.__reloaded) return; window.__reloaded = true;
+      if (!S.cart.length && !document.querySelector('.overlay')) location.reload(); else toast('Versi baru siap. Tutup dan buka lagi aplikasinya.', 6000);
+    });
+    navigator.serviceWorker.register('sw.js').catch(() => { });
+  }
 }
 boot();
