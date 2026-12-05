@@ -178,7 +178,7 @@ function viewBeranda() {
     <h3>Perlu perhatian</h3>
     ${alerts.length ? alerts.map(a => `<button class="alrt ${a[1]}" data-alert="${a[0]}"><span>${a[2]}</span><b>${a[3]}</b><i>›</i></button>`).join('') : (S.items.size ? '<div class="alrt ok"><span>✅</span><b>Semua stok aman</b></div>' : '<div class="muted">Belum ada data.</div>')}
     <h3>Penjualan terakhir</h3>
-    ${recent.length ? recent.map(s => `<div class="ir"><div><span class="n">${fmtTime(s.ts)} · ${s.lines.length} barang</span><small>${esc(s.lines.map(l => l.name).join(', ').slice(0, 70))}</small></div><div class="r"><b>${rp(s.total)}</b></div></div>`).join('') : '<div class="empty">Belum ada penjualan.</div>'}`;
+    ${recent.length ? recent.map(s => `<div class="ir"><div><span class="n">${fmtTime(s.ts)} · ${s.lines.length} barang${s.qris ? ' · QRIS' + (s.qris < s.total ? ' ' + rp(s.qris) : '') : ''}</span><small>${esc(s.lines.map(l => l.name).join(', ').slice(0, 70))}</small></div><div class="r"><b>${rp(s.total)}</b></div></div>`).join('') : '<div class="empty">Belum ada penjualan.</div>'}`;
   $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   $$('[data-alert]').forEach(b => b.onclick = () => {
     if (b.dataset.alert === 'tutup') { go('lainnya'); return; }
@@ -301,9 +301,19 @@ function payDialog() {
     <div class="chg" id="chg">Tekan Simpan kalau uang pas</div>
     <div class="quick"><button class="btn sm ghost" data-c="${total}">Uang pas</button>${quick.map(x => `<button class="btn sm ghost" data-c="${x}">${rp(x)}</button>`).join('')}</div>
     <div class="keypad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', '⌫'].map(k => `<button data-k="${k}">${k}</button>`).join('')}</div>
-    <button class="btn ghost full" id="kb" style="margin-top:10px">📒 Kasbon (belum dibayar / kurang bayar)</button>
+    <button class="btn ghost full" id="qr" style="margin-top:10px">📱 QRIS (sisa setelah uang tunai)</button>
+    <button class="btn ghost full" id="kb" style="margin-top:8px">📒 Kasbon (belum dibayar / kurang bayar)</button>
     <div class="btnrow"><button class="btn ghost" id="no">Batal</button><button class="btn pri" id="ok">Simpan penjualan</button></div>`, {
     onMount: (m, close) => {
+      $('#qr', m).onclick = () => { // uang tunai yang sudah diketik dihitung dulu, sisanya lewat QRIS
+        const paid = cash === '' ? 0 : Number(cash);
+        if (paid >= total) { toast('Uang tunai sudah cukup. Kosongkan uang diterima untuk bayar penuh lewat QRIS.', 4500); return; }
+        const rest = total - paid;
+        qrisPayDialog(rest, async () => {
+          await saveSale(S.cart.map(l => ({ itemId: l.itemId, u: l.u, qty: l.qty, price: l.price })), paid, null, rest);
+          close(); S.cart = []; toast('Tersimpan ✅ ' + rp(total) + ' · QRIS ' + rp(rest) + (paid ? ' + tunai ' + rp(paid) : ''), 4000); render();
+        });
+      };
       $('#kb', m).onclick = () => { // uang diterima = bayar sekarang; sisanya jadi kasbon
         const paid = cash === '' ? 0 : Math.min(Number(cash), total);
         kasbonFromPay(total, paid, S.cart.map(l => ({ itemId: l.itemId, u: l.u, qty: l.qty, price: l.price })), msg => { close(); S.cart = []; toast(msg, 4500); render(); });
@@ -564,7 +574,7 @@ function viewLainnya() {
   $('#view').innerHTML = `<h2>Lainnya</h2>
     <div class="sec">Hari ini</div>
     <div class="sum"><div><b>${rp(omzet)}</b><span>penjualan (${td.length} transaksi)</span></div><div><b>${rp(laba)}</b><span>perkiraan untung kotor</span></div></div>
-    <div id="hist">${td.length ? td.slice(0, 15).map(s => `<div class="ir"><div><span class="n">${fmtTime(s.ts)} · ${s.lines.length} barang</span><small>${esc(s.lines.map(l => l.name + ' ×' + l.qty).join(', ').slice(0, 90))}</small></div><div class="r"><b>${rp(s.total)}</b><br><button class="btn sm ghost" data-void="${s.id}">Batalkan</button></div></div>`).join('') : '<div class="empty">Belum ada penjualan hari ini.</div>'}</div>
+    <div id="hist">${td.length ? td.slice(0, 15).map(s => `<div class="ir"><div><span class="n">${fmtTime(s.ts)} · ${s.lines.length} barang${s.qris ? ' · QRIS' + (s.qris < s.total ? ' ' + rp(s.qris) : '') : ''}</span><small>${esc(s.lines.map(l => l.name + ' ×' + l.qty).join(', ').slice(0, 90))}</small></div><div class="r"><b>${rp(s.total)}</b><br><button class="btn sm ghost" data-void="${s.id}">Batalkan</button></div></div>`).join('') : '<div class="empty">Belum ada penjualan hari ini.</div>'}</div>
 
     <div class="sec">Tutup periode (disarankan tiap 2 bulan)</div>
     <p class="muted">Menyimpan arsip Excel lalu mengosongkan riwayat penjualan lama. Stok dan tanggal kedaluwarsa tetap. ${(() => { const a = periodAge(); return a ? 'Sudah <b>' + a.days + ' hari</b> sejak ' + (a.fromClose ? 'tutup periode terakhir' : 'penjualan pertama') + '.' : ''; })()}</p>
@@ -576,6 +586,13 @@ function viewLainnya() {
     <button class="btn pri full" id="bk">📤 Cadangkan sekarang (kirim ke WhatsApp / Drive)</button>
     <p class="muted" style="margin:6px 0 0">Lembar bagikan HP terbuka. Pilih <b>Drive</b>, atau kirim ke <b>WhatsApp sendiri</b> / email sendiri, supaya file ada di luar HP ini.</p>
     <label>Pulihkan dari file cadangan</label><input id="rs" type="file" accept=".json,application/json">
+
+    <div class="sec">QRIS toko</div>
+    <p class="muted">${qrisReady() ? '✅ Tersimpan: <b>' + esc(S.meta.qrisName || 'QRIS toko') + '</b>. Muncul saat tombol <b>QRIS</b> di layar Bayar ditekan.' : 'Belum ada. Simpan kode QRIS toko supaya pembeli bisa bayar lewat QRIS di kasir.'}</p>
+    <button class="btn ${qrisReady() ? 'ghost' : 'pri'} full" id="qs">📱 ${qrisReady() ? 'Ganti QRIS toko' : 'Pasang QRIS toko'}</button>
+    ${qrisReady() ? `<label style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="qa" ${qrisAuto() ? 'checked' : ''} style="width:24px;min-height:24px"> Isi nominal otomatis di kode QRIS</label>
+    <p class="muted" style="margin:4px 0 0">Matikan kalau pembeli gagal membayar dengan kode ber-nominal. Pembeli lalu mengetik nominal sendiri.</p>
+    <button class="btn ghost full" id="qd" style="margin-top:8px">Hapus QRIS toko</button>` : ''}
 
     <div class="sec">Keamanan</div>
     <p class="muted">${S.meta.pin ? '🔒 PIN aktif.' : 'Belum ada PIN. Siapa pun yang memegang HP bisa membuka data toko.'}</p>
@@ -601,6 +618,9 @@ function viewLainnya() {
   $('#close').onclick = tutupDialog;
   $('#bk').onclick = backupNow;
   $('#pin').onclick = pinDialog;
+  $('#qs').onclick = () => qrisSetupDialog(viewLainnya);
+  const qa = $('#qa'); if (qa) qa.onclick = async () => { await setMeta('qrisAuto', !qrisAuto()); viewLainnya(); };
+  const qd = $('#qd'); if (qd) qd.onclick = async () => { if (!(await ask('Hapus QRIS toko dari aplikasi ini?', 'Hapus', true))) return; await commit([{ s: 'meta', del: 'qris' }, { s: 'meta', del: 'qrisName' }]); delete S.meta.qris; delete S.meta.qrisName; viewLainnya(); };
   $('#rs').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     if (!(await ask('Pulihkan dari "' + f.name + '"? Semua data di HP ini akan diganti.', 'Pulihkan', true))) { e.target.value = ''; return; }

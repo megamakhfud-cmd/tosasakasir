@@ -124,9 +124,9 @@ function buildWorkbook(from, to) {
     ...ranked.map((x, i) => { const it = S.items.get(x.id); return [i + 1, x.name, it ? fmtQty(it, x.q) : x.q + ' ' + x.unit, N(x.q), N(x.omz), N(Math.round(x.laba))]; }),
   ] });
   // 3. Penjualan (rinci)
-  const rowsJ = [[H('Tanggal'), H('Jam'), H('No. transaksi'), H('Barang'), H('Satuan'), H('Jumlah'), H('Harga'), H('Subtotal'), H('Modal per satuan'), H('Untung')]];
-  [...list].sort((a, b) => a.ts - b.ts).forEach(s => s.lines.forEach(l => rowsJ.push([XD(s.ts), hhmm(s.ts), s.id.slice(0, 6).toUpperCase(), l.name, l.unit, N(l.qty), N(l.price), N(l.qty * l.price), N(Math.round(l.cost)), N(Math.round((l.price - l.cost) * l.qty))])));
-  sh.push({ name: 'Penjualan', freeze: 1, cols: [12, 8, 14, 36, 10, 9, 12, 14, 16, 14], rows: rowsJ });
+  const rowsJ = [[H('Tanggal'), H('Jam'), H('No. transaksi'), H('Barang'), H('Satuan'), H('Jumlah'), H('Harga'), H('Subtotal'), H('Modal per satuan'), H('Untung'), H('Cara bayar')]];
+  [...list].sort((a, b) => a.ts - b.ts).forEach(s => s.lines.forEach(l => rowsJ.push([XD(s.ts), hhmm(s.ts), s.id.slice(0, 6).toUpperCase(), l.name, l.unit, N(l.qty), N(l.price), N(l.qty * l.price), N(Math.round(l.cost)), N(Math.round((l.price - l.cost) * l.qty)), payLabel(s)])));
+  sh.push({ name: 'Penjualan', freeze: 1, cols: [12, 8, 14, 36, 10, 9, 12, 14, 16, 14, 20], rows: rowsJ });
   // 4. Barang masuk
   const rowsM = [[H('Tanggal'), H('Jam'), H('Barang'), H('Satuan'), H('Jumlah'), H('Harga beli per satuan'), H('Total beli'), H('Kedaluwarsa')]];
   const ins = []; for (const evs of S.evBy.values()) for (const e of evs) if (e.kind === 'IN' && e.ts >= t0 && e.ts < t1) ins.push(e);
@@ -161,14 +161,14 @@ function buildWorkbook(from, to) {
   sh.push({ name: 'Tren Barang Bulanan', freeze: 1, cols: [12, 36, 20, 16, 16], rows: rowsTB });
   // Uang tunai & kasbon periode
   const kr = kasReport(from, to);
-  sh.push({ name: 'Tunai dan Kasbon', cols: [44, 18, 18, 18], rows: [
+  sh.push({ name: 'Tunai dan Kasbon', cols: [48, 18, 18, 18, 18], rows: [
     [TT('Uang tunai & kasbon'), ''], ['Periode', fmtDate(from) + ' – ' + fmtDate(to)], [],
     [H('Keterangan'), H('Jumlah (Rp)')],
-    ['Omzet penjualan', N(kr.omzet)], ['  dicatat sebagai kasbon', N(kr.kasbon)], ['Uang tunai dari penjualan', N(kr.tunai)],
-    ['Pembayaran kasbon diterima', N(kr.bayar - kr.returKasbon)], ['Uang return dikembalikan ke pembeli (−)', N(kr.returTunai)], ['Uang kembali dari supplier (+)', N(kr.supUang)], ['Total uang masuk', N(kr.uangMasuk)], [],
+    ['Omzet penjualan', N(kr.omzet)], ['  dicatat sebagai kasbon', N(kr.kasbon)], ['  dibayar lewat QRIS', N(kr.qris)], ['Uang tunai dari penjualan', N(kr.tunai)],
+    ['Pembayaran kasbon diterima (tunai)', N(kr.bayar - kr.returKasbon - kr.bayarQris)], ['Uang return dikembalikan ke pembeli (−)', N(kr.returTunai)], ['Uang kembali dari supplier (+)', N(kr.supUang)], ['Total uang tunai masuk (di laci)', N(kr.uangMasuk)], ['Uang masuk lewat QRIS (penjualan + bayar kasbon)', N(kr.totalQris)], [],
     ['Kasbon awal periode', N(kr.awal)], ['Kasbon baru dari penjualan', N(kr.kasbon)], ['Utang dicatat manual', N(kr.manual)], ['Dibayar (termasuk potongan return)', N(kr.bayar)], ['Kasbon akhir periode', N(kr.akhir)], [],
-    [H('Tanggal'), H('Tunai jual'), H('Bayar kasbon'), H('Kasbon baru')],
-    ...kr.days.map(d => [d.d, N(d.tunai), N(d.bayar), N(d.kasbon + d.manual)]),
+    [H('Tanggal'), H('Tunai jual'), H('Bayar kasbon'), H('Kasbon baru'), H('QRIS masuk')],
+    ...kr.days.map(d => [d.d, N(d.tunai), N(d.bayar), N(d.kasbon + d.manual), N(d.qris)]),
   ] });
   // Return barang
   const rl = returnsIn(from, to).slice().sort((a, b) => a.ts - b.ts);

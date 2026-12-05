@@ -6,7 +6,7 @@
    { id, ts, type, itemId, name, unit, n, qty, value, cost, cond, pay, custId, supplier, note }
    Kejadian stok: kind 'RETUR' (masuk) dan 'RETURSUP' (keluar), ref = id return. */
 const RT = { tab: 'CUST' };
-const retLabel = { TUNAI: 'uang tunai dikembalikan', KASBON: 'potong kasbon', UANG: 'uang kembali dari supplier', TUKAR: 'ditukar barang', POTONG: 'potong tagihan supplier' };
+const retLabel = { TUNAI: 'uang tunai dikembalikan', KASBON: 'potong kasbon', TRANSFER: 'dikembalikan lewat QRIS / transfer', UANG: 'uang kembali dari supplier', TUKAR: 'ditukar barang', POTONG: 'potong tagihan supplier' };
 
 async function saveRetur(r, custLedger) {
   const it = S.items.get(r.itemId); const base = r.qty * r.n;
@@ -31,9 +31,9 @@ const returnsIn = (from, to) => {
   return S.returns.filter(r => r.ts >= t0 && r.ts < t1);
 };
 function returReport(from, to) {
-  const list = returnsIn(from, to); const o = { list, cust: { n: 0, nilai: 0, tunai: 0, kasbon: 0, rusak: 0, rugi: 0 }, sup: { n: 0, modal: 0, uang: 0, tukar: 0 } };
+  const list = returnsIn(from, to); const o = { list, cust: { n: 0, nilai: 0, tunai: 0, transfer: 0, kasbon: 0, rusak: 0, rugi: 0 }, sup: { n: 0, modal: 0, uang: 0, tukar: 0 } };
   for (const r of list) {
-    if (r.type === 'CUST') { const c = o.cust; c.n++; c.nilai += r.value; if (r.pay === 'KASBON') c.kasbon += r.value; else c.tunai += r.value; if (r.cond === 'RUSAK') { c.rusak++; c.rugi += r.cost; } }
+    if (r.type === 'CUST') { const c = o.cust; c.n++; c.nilai += r.value; if (r.pay === 'KASBON') c.kasbon += r.value; else if (r.pay === 'TRANSFER') c.transfer += r.value; else c.tunai += r.value; if (r.cond === 'RUSAK') { c.rusak++; c.rugi += r.cost; } }
     else { const s = o.sup; s.n++; s.modal += r.cost; if (r.pay === 'TUKAR') s.tukar++; else s.uang += r.value; }
   }
   return o;
@@ -106,7 +106,7 @@ function returDialog(type, it) {
     <label>Jumlah</label><div class="btnrow"><input id="q" type="number" inputmode="numeric" min="1" value="1"><select id="u">${units.map(u => `<option value="${u.k}">${esc(u.name)}</option>`).join('')}</select></div>
     ${cust ? `<label>Kondisi barang</label><select id="cd"><option value="BAIK">Masih bagus → stok bertambah lagi</option><option value="RUSAK">Rusak / tidak bisa dijual → stok tidak bertambah</option></select>
       <div id="expw"><label>Tanggal kedaluwarsa (boleh kosong)</label><input id="ex" type="date"></div>
-      <label>Uang dikembalikan</label><select id="py"><option value="TUNAI">Tunai ke pembeli</option><option value="KASBON">Potong kasbon pembeli</option></select>
+      <label>Uang dikembalikan</label><select id="py"><option value="TUNAI">Tunai ke pembeli</option><option value="TRANSFER">Lewat QRIS / transfer (dari rekening toko)</option><option value="KASBON">Potong kasbon pembeli</option></select>
       <div id="cw" hidden><button class="btn ghost full" id="cp">Pilih pelanggan kasbon</button></div>`
       : `<label>Nama supplier / sales (boleh kosong)</label><input id="sp" type="text" value="${esc(S.meta.lastSupplier || '')}" autocomplete="off">
       <label>Penggantinya</label><select id="py"><option value="UANG">Uang kembali</option><option value="TUKAR">Ditukar barang (catat barang baru di menu Masuk)</option><option value="POTONG">Potong tagihan supplier</option></select>`}
@@ -163,6 +163,7 @@ function returHTML(o) {
   return `<h3>Return Barang</h3><div class="tw"><table class="rt"><tbody>
     <tr><td><b>Return dari pembeli</b> (${c.n}×)</td><td class="n"><b>${rp(c.nilai)}</b></td></tr>
     <tr><td>&nbsp;&nbsp;dikembalikan tunai</td><td class="n">${rp(c.tunai)}</td></tr>
+    ${c.transfer ? `<tr><td>&nbsp;&nbsp;lewat QRIS / transfer</td><td class="n">${rp(c.transfer)}</td></tr>` : ''}
     <tr><td>&nbsp;&nbsp;memotong kasbon</td><td class="n">${rp(c.kasbon)}</td></tr>
     ${c.rusak ? `<tr><td>&nbsp;&nbsp;barang rusak (${c.rusak}×), rugi modal</td><td class="n dn">${rp(c.rugi)}</td></tr>` : ''}
     <tr><td><b>Return ke supplier</b> (${s.n}×)</td><td class="n"><b>${rp(s.modal)}</b> <small>(modal)</small></td></tr>

@@ -161,14 +161,15 @@ async function addEvents(evs, extraOps = []) {
   for (const e of evs) { if (!S.evBy.has(e.itemId)) S.evBy.set(e.itemId, []); S.evBy.get(e.itemId).push(e); touched.add(e.itemId); }
   touched.forEach(recomputeItem);
 }
-async function saveSale(lines, cash, kasbon) { // kasbon: { custId, amount } = bagian yang belum dibayar
+async function saveSale(lines, cash, kasbon, qris) { // kasbon: { custId, amount } = bagian yang belum dibayar
   const ts = Date.now(); const id = uid();
   const sl = lines.map(l => {
     const it = S.items.get(l.itemId); const u = unitsOf(it).find(x => x.k === l.u) || unitsOf(it)[0];
     return { itemId: it.id, name: it.name, unit: u.name, n: u.n, qty: l.qty, price: l.price, cost: (it.buy || 0) * u.n };
   });
   const total = sl.reduce((s, l) => s + l.qty * l.price, 0);
-  const sale = { id, ts, lines: sl, total, cash: kasbon ? (cash || 0) : (cash || total), void: false };
+  const sale = { id, ts, lines: sl, total, cash: (kasbon || qris) ? (cash || 0) : (cash || total), void: false };
+  if (qris > 0) sale.qris = Math.round(qris);
   const extra = [{ s: 'sales', put: sale }]; let led = null;
   if (kasbon && kasbon.amount > 0) {
     sale.credit = { custId: kasbon.custId, amount: kasbon.amount };
@@ -225,7 +226,7 @@ async function importBackup(text) {
   (d.customers || []).forEach(x => ops.push({ s: 'customers', put: x }));
   (d.ledger || []).forEach(x => ops.push({ s: 'ledger', put: x }));
   if (Array.isArray(d.meta)) { // cadangan versi 2 menyimpan pengaturan dan ringkasan tren
-    for (const k of ['trend', 'closed', 'lastClose', 'storeName', 'opname', 'opnameLast', 'kasbonLimit']) ops.push({ s: 'meta', del: k });
+    for (const k of ['trend', 'closed', 'lastClose', 'storeName', 'opname', 'opnameLast', 'kasbonLimit', 'qris', 'qrisName', 'qrisAuto']) ops.push({ s: 'meta', del: k });
     d.meta.forEach(x => ops.push({ s: 'meta', put: x }));
   }
   d.items.forEach(x => ops.push({ s: 'items', put: x }));
@@ -235,7 +236,7 @@ async function importBackup(text) {
 }
 async function wipeAll() {
   await commit([{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'customers', clear: true }, { s: 'ledger', clear: true }, { s: 'returns', clear: true },
-    { s: 'meta', del: 'trend' }, { s: 'meta', del: 'closed' }, { s: 'meta', del: 'lastClose' }, { s: 'meta', del: 'opname' }, { s: 'meta', del: 'opnameLast' }, { s: 'meta', del: 'pin' }, { s: 'meta', del: 'pinMin' }, { s: 'meta', del: 'kasbonLimit' }]);
+    { s: 'meta', del: 'trend' }, { s: 'meta', del: 'closed' }, { s: 'meta', del: 'lastClose' }, { s: 'meta', del: 'opname' }, { s: 'meta', del: 'opnameLast' }, { s: 'meta', del: 'pin' }, { s: 'meta', del: 'pinMin' }, { s: 'meta', del: 'kasbonLimit' }, { s: 'meta', del: 'qris' }, { s: 'meta', del: 'qrisName' }, { s: 'meta', del: 'qrisAuto' }]);
   await loadAll();
 }
 

@@ -17,8 +17,8 @@ async function saveCust(c) {
   c.updatedAt = Date.now(); if (!c.createdAt) c.createdAt = c.updatedAt;
   await commit([{ s: 'customers', put: c }]); S.cust.set(c.id, c); return c;
 }
-async function addLedger(custId, type, amount, note) {
-  const e = { id: uid(), ts: Date.now(), custId, type, amount: Math.round(amount), note: note || '', saleId: null };
+async function addLedger(custId, type, amount, note, via) {
+  const e = { id: uid(), ts: Date.now(), custId, type, amount: Math.round(amount), note: note || '', saleId: null, via: via || 'TUNAI' };
   await commit([{ s: 'ledger', put: e }]); S.ledger.push(e); return e;
 }
 function waNumber(p) { // 08123 -> 628123
@@ -129,7 +129,8 @@ function payKasbonDialog(id) {
   modal(`<h3>Terima bayar: ${esc(c.name)}</h3><p class="muted">Sisa kasbon <b>${rp(bal)}</b></p>
     <label>Jumlah diterima (Rp)</label><input id="amt" type="number" inputmode="numeric" min="1" value="${bal}">
     <div class="quick"><button class="btn sm ghost" id="full">Lunas (${rp(bal)})</button></div>
-    <label>Catatan (boleh kosong)</label><input id="nt" type="text" placeholder="Contoh: bayar tunai">
+    <label>Dibayar lewat</label><select id="via"><option value="TUNAI">Tunai</option><option value="QRIS">QRIS (masuk rekening)</option></select>
+    <label>Catatan (boleh kosong)</label><input id="nt" type="text" placeholder="Contoh: titip ke anak">
     <div class="btnrow"><button class="btn ghost" id="no">Batal</button><button class="btn pri" id="ok">Simpan</button></div>`, {
     onMount: (m, close) => {
       $('#full', m).onclick = () => { $('#amt', m).value = bal; };
@@ -138,7 +139,7 @@ function payKasbonDialog(id) {
         const a = Math.round(num($('#amt', m).value));
         if (a < 1) { toast('Isi jumlah yang diterima.'); return; }
         if (a > bal) { toast('Jumlah melebihi sisa kasbon (' + rp(bal) + ').', 4000); return; }
-        await addLedger(id, 'BAYAR', a, $('#nt', m).value.trim());
+        await addLedger(id, 'BAYAR', a, $('#nt', m).value.trim(), $('#via', m).value);
         close(); toast(a === bal ? 'Lunas ✅ ' + c.name : 'Tercatat ✅ sisa ' + rp(bal - a), 3500); custDetail(id);
       };
     },
@@ -205,16 +206,16 @@ function kasbonFromPay(total, paid, lines, doneCb) {
 /* ---------- Laporan uang tunai & kasbon untuk satu periode ---------- */
 function kasReport(from, to) {
   const t0 = new Date(from + 'T00:00:00').getTime(), t1 = new Date(to + 'T00:00:00').getTime() + 864e5;
-  const day = new Map(); const get = k => { let e = day.get(k); if (!e) { e = { tunai: 0, kasbon: 0, manual: 0, bayar: 0, trx: 0 }; day.set(k, e); } return e; };
-  let tunai = 0, kasbon = 0, omzet = 0, trxKasbon = 0;
+  const day = new Map(); const get = k => { let e = day.get(k); if (!e) { e = { tunai: 0, qris: 0, kasbon: 0, manual: 0, bayar: 0, trx: 0 }; day.set(k, e); } return e; };
+  let tunai = 0, kasbon = 0, omzet = 0, trxKasbon = 0, qris = 0, bayarQris = 0;
   for (const s of salesIn(from, to)) {
     const cr = s.credit ? s.credit.amount : 0; const k = dstr(new Date(s.ts)); const e = get(k);
-    e.tunai += s.total - cr; e.kasbon += cr; e.trx++; tunai += s.total - cr; kasbon += cr; omzet += s.total; if (cr) trxKasbon++;
+    const qs = s.qris || 0; e.tunai += s.total - cr - qs; e.qris += qs; e.kasbon += cr; e.trx++; tunai += s.total - cr - qs; qris += qs; kasbon += cr; omzet += s.total; if (cr) trxKasbon++;
   }
   let manual = 0, bayar = 0, nBayar = 0, returKasbon = 0;
   for (const l of S.ledger) {
     if (l.ts < t0 || l.ts >= t1) continue; const e = get(dstr(new Date(l.ts)));
-    if (l.type === 'BAYAR') { e.bayar += l.amount; bayar += l.amount; if (l.retId) returKasbon += l.amount; else nBayar++; }
+    if (l.type === 'BAYAR') { e.bayar += l.amount; bayar += l.amount; if (l.retId) returKasbon += l.amount; else { nBayar++; if (l.via === 'QRIS') { bayarQris += l.amount; e.qris += l.amount; } } }
     else if (!l.saleId) { e.manual += l.amount; manual += l.amount; }
   }
   const balAt = (id, cut) => S.ledger.reduce((s, l) => (l.ts < cut && (id === null || l.custId === id) ? s + (l.type === 'UTANG' ? l.amount : -l.amount) : s), 0);
@@ -222,6 +223,6 @@ function kasReport(from, to) {
   const awal = balAt(null, t0), akhir = balAt(null, t1);
   const owing = [...S.cust.values()].map(c => ({ c, bal: balAt(c.id, t1) })).filter(x => x.bal > 0).sort((a, b) => b.bal - a.bal);
   const days = [...day.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => ({ d: k, ...v }));
-  return { from, to, omzet, tunai, kasbon, trxKasbon, manual, bayar, nBayar, returKasbon, returTunai, supUang, uangMasuk: tunai + (bayar - returKasbon) - returTunai + supUang, awal, akhir, owing, days,
+  return { from, to, omzet, tunai, kasbon, trxKasbon, manual, bayar, nBayar, returKasbon, returTunai, supUang, qris, bayarQris, totalQris: qris + bayarQris, uangMasuk: tunai + (bayar - returKasbon - bayarQris) - returTunai + supUang, awal, akhir, owing, days,
     cocok: awal + kasbon + manual - bayar === akhir };
 }
