@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Inti aplikasi: data, hitung stok, cadangan, impor ===== */
-const VERSION_LABEL = 'v26';
+const VERSION_LABEL = 'v27';
 const APP_NAME = 'Tosasa Kasir';
 const APP_VER = '0.1 (Tahap 1)';
 
@@ -113,7 +113,8 @@ function reindex() {
     if (it.barcode) S.bc.set(it.barcode, { it, u: 'S' });
     if (it.bcM) S.bc.set(it.bcM, { it, u: 'M' });
     if (it.bcB) S.bc.set(it.bcB, { it, u: 'B' });
-    S.list.push({ it, hay: (it.name + ' ' + (it.alias || '') + ' ' + (it.barcode || '') + ' ' + (it.cat || '')).toLowerCase() });
+    const hay = (it.name + ' ' + (it.alias || '') + ' ' + (it.barcode || '') + ' ' + (it.cat || '')).toLowerCase();
+    S.list.push({ it, hay, hayC: hay.replace(/[\s.,_\/-]+/g, '') }); // hayC: tanpa spasi, supaya "5kg" cocok dengan "5 kg"
   }
   S.list.sort((a, b) => a.it.name.localeCompare(b.it.name, 'id'));
 }
@@ -132,7 +133,7 @@ function search(q, max = 8) {
   q = String(q || '').toLowerCase().trim(); if (!q) return [];
   const toks = q.split(/\s+/); const out = [];
   for (const x of S.list) {
-    if (toks.every(t => x.hay.includes(t))) {
+    if (toks.every(t => x.hay.includes(t) || x.hayC.includes(t.replace(/[.,_\/-]+/g, '')))) {
       out.push(x.it); if (out.length >= 400) break;
     }
   }

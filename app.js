@@ -517,6 +517,8 @@ function openItemForm(it, pre, onDone) {
     <div class="sec">Identitas</div>
     <label>Nama barang</label><input id="f_name" value="${esc(d.name)}" autocomplete="off">
     <label>Barcode satuan kecil / ecer</label><div class="searchrow"><input id="f_bc" inputmode="numeric" value="${esc(d.barcode)}" autocomplete="off"><button class="btn sq" data-scan="f_bc" type="button">📷</button></div>
+    <p class="muted" style="margin:4px 0 0">Barang tanpa barcode (beras curah, dll)? Kosongkan, atau buat kode sendiri:</p>
+    <div class="row" style="margin-top:4px"><button class="btn sm ghost" id="f_gen" type="button">🔖 Buatkan barcode otomatis</button><button class="btn sm ghost" id="f_lbl" type="button">🖨️ Label cetak</button></div>
     <label>Nama lain / singkatan (pisahkan dengan koma)</label><input id="f_alias" value="${esc(d.alias)}" placeholder="mis. indomie, mie goreng" autocomplete="off">
     <label>Kategori</label><input id="f_cat" value="${esc(d.cat)}" placeholder="mis. Mi instan" autocomplete="off">
     <div class="sec">Harga 3 tingkat</div>
@@ -524,10 +526,10 @@ function openItemForm(it, pre, onDone) {
       <div class="grid2"><div><label>Nama satuan</label><input id="f_uS" value="${esc(d.uS)}"></div><div><label>Harga jual ecer</label><input id="f_pS" type="number" inputmode="numeric" min="0" value="${val(d.pS)}"></div></div>
       <label>Harga beli per satuan ecer (modal)</label><input id="f_buy" type="number" inputmode="numeric" min="0" value="${val(d.buy)}"></div>
     <div class="card"><b>2. Pak / slop / renteng</b> <span class="muted">(kosongkan isi kalau tidak ada)</span>
-      <div class="grid3"><div><label>Nama</label><input id="f_uM" value="${esc(d.uM)}"></div><div><label>Isi (ecer)</label><input id="f_mq" type="number" inputmode="numeric" min="0" value="${val(d.midQty)}"></div><div><label>Harga jual</label><input id="f_pM" type="number" inputmode="numeric" min="0" value="${val(d.pM)}"></div></div>
+      <div class="grid3"><div><label>Nama</label><input id="f_uM" value="${esc(d.uM)}"></div><div><label>Isi (ecer)</label><input id="f_mq" type="number" inputmode="numeric" min="0" value="${val(d.midQty)}"></div><div><label>Harga jual pak</label><input id="f_pM" type="number" inputmode="numeric" min="0" value="${val(d.pM)}" placeholder="otomatis"></div></div>
       <label>Barcode pak (kalau ada)</label><div class="searchrow"><input id="f_bcM" inputmode="numeric" value="${esc(d.bcM)}"><button class="btn sq" data-scan="f_bcM" type="button">📷</button></div></div>
     <div class="card"><b>3. Dus</b> <span class="muted">(kosongkan isi kalau tidak ada)</span>
-      <div class="grid3"><div><label>Nama</label><input id="f_uB" value="${esc(d.uB)}"></div><div><label>Isi (ecer)</label><input id="f_bq" type="number" inputmode="numeric" min="0" value="${val(d.bigQty)}"></div><div><label>Harga jual</label><input id="f_pB" type="number" inputmode="numeric" min="0" value="${val(d.pB)}"></div></div>
+      <div class="grid3"><div><label>Nama</label><input id="f_uB" value="${esc(d.uB)}"></div><div><label>Isi (ecer)</label><input id="f_bq" type="number" inputmode="numeric" min="0" value="${val(d.bigQty)}"></div><div><label>Harga jual dus</label><input id="f_pB" type="number" inputmode="numeric" min="0" value="${val(d.pB)}" placeholder="otomatis"></div></div>
       <label>Barcode dus (kalau ada)</label><div class="searchrow"><input id="f_bcB" inputmode="numeric" value="${esc(d.bcB)}"><button class="btn sq" data-scan="f_bcB" type="button">📷</button></div></div>
     <p class="muted" id="f_hint"></p>
     <div class="sec">Lainnya</div>
@@ -540,11 +542,15 @@ function openItemForm(it, pre, onDone) {
       const hint = () => {
         const mq = Math.round(num(g('f_mq').value)), bq = Math.round(num(g('f_bq').value)), ps = num(g('f_pS').value);
         const bits = [];
-        if (mq > 1 && ps) bits.push(`${g('f_uM').value || 'pak'}: ${mq} × ${rp(ps)} = ${rp(mq * ps)} kalau dijual ecer semua`);
-        if (bq > 1 && ps) bits.push(`${g('f_uB').value || 'dus'}: ${bq} × ${rp(ps)} = ${rp(bq * ps)} kalau dijual ecer semua`);
-        g('f_hint').textContent = bits.join(' · ');
+        const pm = num(g('f_pM').value), pb = num(g('f_pB').value);
+        const tier = (nm, n, p) => `${nm} isi ${n}: ${p ? 'harga <b>' + rp(p) + '</b> (diisi sendiri)' : 'harga otomatis <b>' + rp(n * ps) + '</b> (ecer × isi)'}${p && n * ps > p ? ', hemat pembeli ' + rp(n * ps - p) + ' dari beli ecer' : ''}`;
+        if (mq > 1 && ps) bits.push(tier(g('f_uM').value || 'pak', mq, pm));
+        if (bq > 1 && ps) bits.push(tier(g('f_uB').value || 'dus', bq, pb));
+        g('f_hint').innerHTML = bits.join('<br>') + (bits.length ? '<br>Harga pak/dus bisa diisi atau diubah kapan saja lewat <b>Ubah barang</b>, dan bisa diubah per transaksi di keranjang.' : '');
       };
-      ['f_mq', 'f_bq', 'f_pS', 'f_uM', 'f_uB'].forEach(id => g(id).addEventListener('input', hint)); hint();
+      ['f_mq', 'f_bq', 'f_pS', 'f_uM', 'f_uB', 'f_pM', 'f_pB'].forEach(id => g(id).addEventListener('input', hint)); hint();
+      g('f_gen').onclick = () => { const cur = g('f_bc').value.trim(); if (cur && !eanValid(cur) && !(confirm('Barcode yang sudah diisi akan diganti kode buatan aplikasi. Lanjut?'))) return; g('f_bc').value = nextInternalCode(); toast('Barcode dibuat. Simpan, lalu tekan "Label cetak" untuk mencetaknya.', 4500); };
+      g('f_lbl').onclick = () => { const code = g('f_bc').value.trim(); if (!eanValid(code)) { toast('Isi barcode 13 digit atau tekan "Buatkan barcode otomatis" dulu.', 4500); return; } labelDialog({ ...d, name: g('f_name').value.trim() || 'Barang', barcode: code, pS: num(g('f_pS').value) }); };
       $$('[data-scan]', m).forEach(b => b.onclick = () => openScanner(code => { g(b.dataset.scan).value = code; }));
       g('cancel').onclick = close;
       const del = g('del');
@@ -559,6 +565,7 @@ function openItemForm(it, pre, onDone) {
           midQty: Math.round(num(g('f_mq').value)), bigQty: Math.round(num(g('f_bq').value)),
           buy: num(g('f_buy').value), pS: num(g('f_pS').value), pM: num(g('f_pM').value), pB: num(g('f_pB').value),
           min: Math.round(num(g('f_min').value)), fav: g('f_fav').checked };
+        let autoCode = false; if (isNew && !o.barcode) { o.barcode = nextInternalCode(); autoCode = true; } // barang tanpa barcode: buatkan kode sendiri
         if (o.midQty < 2) { o.midQty = 0; o.pM = 0; o.bcM = ''; }
         if (o.bigQty < 2) { o.bigQty = 0; o.pB = 0; o.bcB = ''; }
         if (o.midQty && o.bigQty && o.bigQty <= o.midQty) { toast('Isi dus harus lebih besar dari isi pak.'); return; }
@@ -566,7 +573,7 @@ function openItemForm(it, pre, onDone) {
         if (new Set(codes).size !== codes.length) { toast('Barcode ecer, pak, dan dus tidak boleh sama.'); return; }
         for (const c of codes) { const h = S.bc.get(c); if (h && h.it.id !== o.id) { toast('Barcode ' + c + ' sudah dipakai "' + h.it.name + '".', 4500); return; } }
         if (!o.pS) { if (!(await ask('Harga jual ecer masih kosong. Tetap simpan?', 'Tetap simpan'))) return; }
-        try { await saveItem(o); close(); toast('Tersimpan ✅ ' + o.name); onDone && onDone(o); }
+        try { await saveItem(o); close(); toast('Tersimpan ✅ ' + o.name + (autoCode ? ' · barcode otomatis ' + o.barcode : ''), autoCode ? 5000 : 2600); onDone && onDone(o); }
         catch (e) { toast('Gagal menyimpan: ' + (e.message || e), 6000); }
       };
       if (isNew && !d.name && !d.barcode && isFine()) g('f_name').focus();
