@@ -573,8 +573,8 @@ function viewLainnya() {
 
     <div class="sec">Cadangan data</div>
     <p class="muted">Data tersimpan di HP ini. Cadangkan rutin (minimal seminggu sekali) supaya aman kalau HP rusak, hilang, atau data browser terhapus. Terakhir: <b>${last ? fmtTime(last) : 'belum pernah'}</b></p>
-    <button class="btn pri full" id="bk">📤 Cadangkan sekarang (kirim ke WhatsApp / Drive)</button>
-    <p class="muted" style="margin:6px 0 0">Lembar bagikan HP terbuka. Pilih <b>Drive</b>, atau kirim ke <b>WhatsApp sendiri</b> / email sendiri, supaya file ada di luar HP ini.</p>
+    <button class="btn pri full" id="bk">📤 Cadangkan sekarang (kirim ke Drive / email)</button>
+    <p class="muted" style="margin:6px 0 0">Lembar bagikan HP terbuka. Pilih <b>Drive</b>, atau kirim ke <b>email sendiri</b>, supaya file ada di luar HP ini.</p>
     <label>Pulihkan dari file cadangan</label><input id="rs" type="file" accept=".json,application/json">
 
     <div class="sec">Keamanan</div>

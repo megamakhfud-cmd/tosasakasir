@@ -201,7 +201,7 @@ async function exportBackup(opt = {}) {
   const name = 'cadangan-tosasa-kasir-' + todayStr() + '.json';
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   let shared = false;
-  if (opt.share && navigator.canShare) { // lembar bagikan HP: kirim ke WhatsApp / Drive / email
+  if (opt.share && navigator.canShare) { // lembar bagikan HP: kirim ke Drive / email
     const file = new File([blob], name, { type: 'application/json' });
     if (navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], title: 'Cadangan Tosasa Kasir', text: 'Cadangan data Tosasa Kasir ' + todayStr() }); shared = true; }

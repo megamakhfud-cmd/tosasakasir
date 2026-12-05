@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Kasbon pelanggan: catat utang, terima pembayaran, ingatkan lewat WhatsApp =====
+/* ===== Kasbon pelanggan: catat utang, terima pembayaran, lihat riwayat =====
    customers: { id, name, phone, createdAt }
    ledger   : { id, ts, custId, type: 'UTANG' | 'BAYAR', amount, saleId?, note }
    Saldo = total UTANG - total BAYAR. Penjualan kasbon otomatis membuat baris UTANG. */
@@ -21,11 +21,6 @@ async function addLedger(custId, type, amount, note) {
   const e = { id: uid(), ts: Date.now(), custId, type, amount: Math.round(amount), note: note || '', saleId: null };
   await commit([{ s: 'ledger', put: e }]); S.ledger.push(e); return e;
 }
-function waNumber(p) { // 08123 -> 628123
-  let d = String(p || '').replace(/\D/g, ''); if (!d) return '';
-  if (d.startsWith('0')) d = '62' + d.slice(1); else if (d.startsWith('8')) d = '62' + d;
-  return d;
-}
 const custLast = id => { let t = 0; for (const e of S.ledger) if (e.custId === id && e.ts > t) t = e.ts; return t; };
 const custOldestOpen = id => { // umur utang terakhir yang belum lunas (perkiraan: utang terakhir)
   let t = 0; for (const e of S.ledger) if (e.custId === id && e.type === 'UTANG' && e.ts > t) t = e.ts; return t;
@@ -40,7 +35,7 @@ function custPicker(onPick, title = 'Pilih pelanggan') {
     <div id="cl" style="margin-top:8px"></div>
     <div class="card" style="margin-top:8px"><b>➕ Pelanggan baru</b>
       <label>Nama</label><input id="cn" type="text" placeholder="Contoh: Bu Siti" autocomplete="off">
-      <label>Nomor HP / WhatsApp (boleh kosong)</label><input id="cp" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx">
+      <label>Nomor HP (boleh kosong)</label><input id="cp" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx">
       <button class="btn pri full" id="cs" style="margin-top:8px">Simpan &amp; pilih</button></div>
     <button class="btn ghost full" id="cx" style="margin-top:8px">Batal</button>`, {
     onMount: (m, close) => {
@@ -106,7 +101,6 @@ function custDetail(id) {
     <p class="muted">${esc(c.phone || 'tanpa nomor HP')}</p>
     <div class="card"><span class="muted">Belum dibayar</span><b style="font-size:24px;display:block" class="${bal > 0 ? 'dn' : ''}">${bal > 0 ? rp(bal) : 'Lunas'}</b>${kasbonLimit() > 0 ? `<span class="muted">Batas ${rp(kasbonLimit())} · sisa batas ${rp(kasbonRoom(id))}</span>` : ''}</div>
     <div class="btnrow"><button class="btn pri" id="pay" ${bal > 0 ? '' : 'disabled'}>💵 Terima bayar</button><button class="btn ghost" id="add">➕ Tambah utang</button></div>
-    ${bal > 0 && c.phone ? '<button class="btn ghost full" id="wa" style="margin-top:8px">💬 Ingatkan lewat WhatsApp</button>' : ''}
     <div class="sec">Riwayat</div>
     ${led.length ? `<div class="tw"><table class="rt"><tbody>${led.slice(0, 40).map(e => `<tr><td>${fmtTime(e.ts)}</td><td>${e.type === 'UTANG' ? 'Utang' : '<b class="up">Bayar</b>'}${e.note ? `<br><small class="muted">${esc(e.note)}</small>` : ''}</td><td class="n ${e.type === 'UTANG' ? 'dn' : 'up'}">${e.type === 'UTANG' ? '+' : '−'}${rp(e.amount)}</td></tr>`).join('')}</tbody></table></div>${led.length > 40 ? '<p class="muted">40 catatan terbaru.</p>' : ''}` : '<p class="muted">Belum ada catatan.</p>'}
     <div class="btnrow" style="margin-top:12px"><button class="btn ghost" id="ed">Ubah data</button><button class="btn ghost" id="x">Tutup</button></div>`, {
@@ -114,10 +108,6 @@ function custDetail(id) {
       $('#x', m).onclick = () => { close(); if (TAB === 'kasbon') viewKasbon(); };
       $('#pay', m).onclick = () => { close(); payKasbonDialog(id); };
       $('#add', m).onclick = () => { close(); addUtangDialog(id); };
-      const wa = $('#wa', m); if (wa) wa.onclick = () => {
-        const msg = `Halo ${c.name}, mengingatkan kasbon di ${S.meta.storeName || 'toko kami'} sebesar ${rp(bal)}. Terima kasih 🙏`;
-        window.open('https://wa.me/' + waNumber(c.phone) + '?text=' + encodeURIComponent(msg), '_blank');
-      };
       $('#ed', m).onclick = () => { close(); editCustDialog(id); };
     },
     onClose: () => { if (TAB === 'kasbon') viewKasbon(); },
@@ -164,7 +154,7 @@ function editCustDialog(id) {
   const c = S.cust.get(id); const bal = custBal(id);
   modal(`<h3>Ubah pelanggan</h3>
     <label>Nama</label><input id="n" type="text" value="${esc(c.name)}">
-    <label>Nomor HP / WhatsApp</label><input id="p" type="tel" inputmode="tel" value="${esc(c.phone || '')}">
+    <label>Nomor HP</label><input id="p" type="tel" inputmode="tel" value="${esc(c.phone || '')}">
     <div class="btnrow"><button class="btn ghost" id="no">Batal</button><button class="btn pri" id="ok">Simpan</button></div>
     <button class="btn red full" id="del" style="margin-top:8px" ${bal === 0 ? '' : 'disabled'}>Hapus pelanggan${bal === 0 ? '' : ' (lunasi dulu)'}</button>`, {
     onMount: (m, close) => {
