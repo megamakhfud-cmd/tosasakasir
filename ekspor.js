@@ -159,6 +159,17 @@ function buildWorkbook(from, to) {
   const rowsTB = [[H('Bulan'), H('Barang'), H('Terjual (satuan ecer)'), H('Omzet (Rp)'), H('Untung (Rp)')]];
   for (const k of Object.keys(T.months).sort()) Object.values(T.months[k]).sort((a, b) => b[2] - a[2]).forEach(v => rowsTB.push([k, v[0], N(v[1]), N(v[2]), N(Math.round(v[3]))]));
   sh.push({ name: 'Tren Barang Bulanan', freeze: 1, cols: [12, 36, 20, 16, 16], rows: rowsTB });
+  // Uang tunai & kasbon periode
+  const kr = kasReport(from, to);
+  sh.push({ name: 'Tunai dan Kasbon', cols: [44, 18, 18, 18], rows: [
+    [TT('Uang tunai & kasbon'), ''], ['Periode', fmtDate(from) + ' – ' + fmtDate(to)], [],
+    [H('Keterangan'), H('Jumlah (Rp)')],
+    ['Omzet penjualan', N(kr.omzet)], ['  dicatat sebagai kasbon', N(kr.kasbon)], ['Uang tunai dari penjualan', N(kr.tunai)],
+    ['Pembayaran kasbon diterima', N(kr.bayar)], ['Total uang masuk', N(kr.uangMasuk)], [],
+    ['Kasbon awal periode', N(kr.awal)], ['Kasbon baru dari penjualan', N(kr.kasbon)], ['Utang dicatat manual', N(kr.manual)], ['Dibayar', N(kr.bayar)], ['Kasbon akhir periode', N(kr.akhir)], [],
+    [H('Tanggal'), H('Tunai jual'), H('Bayar kasbon'), H('Kasbon baru')],
+    ...kr.days.map(d => [d.d, N(d.tunai), N(d.bayar), N(d.kasbon + d.manual)]),
+  ] });
   // 10-11. Kasbon pelanggan
   const cl = [...S.cust.values()].map(c => ({ c, bal: custBal(c.id) })).sort((a, b) => b.bal - a.bal);
   sh.push({ name: 'Kasbon', freeze: 1, cols: [28, 18, 16, 16, 16, 16], rows: [

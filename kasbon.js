@@ -4,6 +4,14 @@
    ledger   : { id, ts, custId, type: 'UTANG' | 'BAYAR', amount, saleId?, note }
    Saldo = total UTANG - total BAYAR. Penjualan kasbon otomatis membuat baris UTANG. */
 const KB = { q: '', all: false };
+const KASBON_LIMIT_DEFAULT = 500000;
+const kasbonLimit = () => (S.meta.kasbonLimit === undefined ? KASBON_LIMIT_DEFAULT : S.meta.kasbonLimit); // 0 = tanpa batas
+// sisa kasbon yang masih boleh dicatat untuk pelanggan (Infinity kalau tanpa batas)
+const kasbonRoom = id => { const L = kasbonLimit(); return L > 0 ? Math.max(0, L - custBal(id)) : Infinity; };
+function limitMsg(id, rest) {
+  const L = kasbonLimit(), bal = custBal(id), room = kasbonRoom(id);
+  return `Melebihi batas kasbon ${rp(L)} per pelanggan.\nKasbon saat ini ${rp(bal)}, sisa batas ${rp(room)}.\nAgar bisa dicatat, minta pelanggan membayar minimal ${rp(rest - room)} sekarang, atau lunasi sebagian kasbon lama dulu.`;
+}
 
 async function saveCust(c) {
   c.updatedAt = Date.now(); if (!c.createdAt) c.createdAt = c.updatedAt;
@@ -39,7 +47,7 @@ function custPicker(onPick, title = 'Pilih pelanggan') {
       const draw = () => {
         const q = $('#cq', m).value.trim().toLowerCase();
         const rows = custList().filter(x => !q || (x.c.name + ' ' + (x.c.phone || '')).toLowerCase().includes(q)).sort((a, b) => b.bal - a.bal || a.c.name.localeCompare(b.c.name, 'id')).slice(0, 30);
-        $('#cl', m).innerHTML = rows.length ? rows.map(x => `<button class="ir" data-id="${x.c.id}"><div><span class="n">${esc(x.c.name)}</span><small>${esc(x.c.phone || 'tanpa nomor')}</small></div><div class="r"><b class="${x.bal > 0 ? 'dn' : ''}">${x.bal > 0 ? rp(x.bal) : 'lunas'}</b></div></button>`).join('') : '<div class="empty">Belum ada pelanggan yang cocok.</div>';
+        $('#cl', m).innerHTML = rows.length ? rows.map(x => `<button class="ir" data-id="${x.c.id}"><div><span class="n">${esc(x.c.name)}</span><small>${esc(x.c.phone || 'tanpa nomor')}${kasbonLimit() > 0 ? ' · sisa batas ' + rp(kasbonRoom(x.c.id)) : ''}</small></div><div class="r"><b class="${x.bal > 0 ? 'dn' : ''}">${x.bal > 0 ? rp(x.bal) : 'lunas'}</b></div></button>`).join('') : '<div class="empty">Belum ada pelanggan yang cocok.</div>';
         $$('#cl .ir', m).forEach(b => b.onclick = () => { close(); onPick(b.dataset.id); });
       };
       $('#cq', m).oninput = debounce(draw, 80); draw();
@@ -67,7 +75,13 @@ function viewKasbon() {
     <div class="chips"><button data-f="0" class="${KB.all ? '' : 'on'}">Masih berutang (${owing.length})</button><button data-f="1" class="${KB.all ? 'on' : ''}">Semua (${list.length})</button></div>
     <div id="kl"></div>
     <button class="btn pri full" id="newc" style="margin-top:12px">➕ Pelanggan baru</button>
+    <div class="card" style="margin-top:10px"><b>Batas kasbon per pelanggan:</b> ${kasbonLimit() > 0 ? rp(kasbonLimit()) : 'tanpa batas'} <button class="btn sm ghost" id="lim" style="margin-left:6px">Ubah</button></div>
     <p class="muted" style="margin-top:8px">Kasbon dicatat dari kasir: tekan <b>Bayar</b> lalu <b>📒 Kasbon</b>. Uang kasbon yang diterima nanti dicatat di sini.</p>`;
+  $('#lim').onclick = () => modal(`<h3>Batas kasbon per pelanggan</h3><p class="muted">Kasbon baru ditolak kalau total utang pelanggan akan melewati batas ini. Isi 0 untuk tanpa batas.</p>
+    <label>Batas (Rp)</label><input id="lv" type="number" inputmode="numeric" min="0" value="${kasbonLimit()}">
+    <div class="btnrow"><button class="btn ghost" id="no">Batal</button><button class="btn pri" id="ok">Simpan</button></div>`, {
+    onMount: (m, close) => { $('#no', m).onclick = close; $('#ok', m).onclick = async () => { await setMeta('kasbonLimit', Math.max(0, Math.round(num($('#lv', m).value)))); close(); toast('Batas kasbon disimpan ✅', 2500); viewKasbon(); }; },
+  });
   const draw = () => {
     const q = KB.q.trim().toLowerCase();
     const rows = list.filter(x => (KB.all || x.bal > 0) && (!q || (x.c.name + ' ' + (x.c.phone || '')).toLowerCase().includes(q))).sort((a, b) => b.bal - a.bal || a.c.name.localeCompare(b.c.name, 'id'));
@@ -90,7 +104,7 @@ function custDetail(id) {
   const led = S.ledger.filter(e => e.custId === id).sort((a, b) => b.ts - a.ts);
   modal(`<h3>${esc(c.name)}</h3>
     <p class="muted">${esc(c.phone || 'tanpa nomor HP')}</p>
-    <div class="card"><span class="muted">Belum dibayar</span><b style="font-size:24px;display:block" class="${bal > 0 ? 'dn' : ''}">${bal > 0 ? rp(bal) : 'Lunas'}</b></div>
+    <div class="card"><span class="muted">Belum dibayar</span><b style="font-size:24px;display:block" class="${bal > 0 ? 'dn' : ''}">${bal > 0 ? rp(bal) : 'Lunas'}</b>${kasbonLimit() > 0 ? `<span class="muted">Batas ${rp(kasbonLimit())} · sisa batas ${rp(kasbonRoom(id))}</span>` : ''}</div>
     <div class="btnrow"><button class="btn pri" id="pay" ${bal > 0 ? '' : 'disabled'}>💵 Terima bayar</button><button class="btn ghost" id="add">➕ Tambah utang</button></div>
     ${bal > 0 && c.phone ? '<button class="btn ghost full" id="wa" style="margin-top:8px">💬 Ingatkan lewat WhatsApp</button>' : ''}
     <div class="sec">Riwayat</div>
@@ -140,6 +154,7 @@ function addUtangDialog(id) {
       $('#no', m).onclick = () => { close(); custDetail(id); };
       $('#ok', m).onclick = async () => {
         const a = Math.round(num($('#amt', m).value)); if (a < 1) { toast('Isi jumlah utang.'); return; }
+        if (a > kasbonRoom(id)) { toast('Melebihi batas kasbon ' + rp(kasbonLimit()) + '. Sisa batas ' + rp(kasbonRoom(id)) + '.', 5000); return; }
         await addLedger(id, 'UTANG', a, $('#nt', m).value.trim()); close(); toast('Utang tercatat ✅', 3000); custDetail(id);
       };
     },
@@ -175,10 +190,37 @@ function kasbonFromPay(total, paid, lines, doneCb) {
   custPicker(async id => {
     const c = S.cust.get(id);
     const lama = custBal(id);
+    if (rest > kasbonRoom(id)) { // lewat batas: tolak, tampilkan cara mengatasinya
+      modal(`<h3>⛔ Batas kasbon terlewati</h3><p class="muted" style="white-space:pre-line">${esc(c.name + '\n' + limitMsg(id, rest))}</p><button class="btn pri full" id="ok">Mengerti</button>`, { onMount: (m, cl) => { $('#ok', m).onclick = cl; } });
+      return;
+    }
     if (!(await ask(`Catat ${rp(rest)} sebagai kasbon ${c.name}?${paid > 0 ? ' Dibayar sekarang ' + rp(paid) + '.' : ''}${lama > 0 ? ' Kasbon sebelumnya ' + rp(lama) + '.' : ''}`, 'Catat kasbon'))) return;
     try {
       await saveSale(lines, paid, { custId: id, amount: rest });
       doneCb(`Tersimpan ✅ kasbon ${c.name} ${rp(rest)} (total ${rp(lama + rest)})`);
     } catch (e) { toast('Gagal menyimpan: ' + (e.message || e), 6000); }
   }, 'Kasbon untuk siapa?');
+}
+
+/* ---------- Laporan uang tunai & kasbon untuk satu periode ---------- */
+function kasReport(from, to) {
+  const t0 = new Date(from + 'T00:00:00').getTime(), t1 = new Date(to + 'T00:00:00').getTime() + 864e5;
+  const day = new Map(); const get = k => { let e = day.get(k); if (!e) { e = { tunai: 0, kasbon: 0, manual: 0, bayar: 0, trx: 0 }; day.set(k, e); } return e; };
+  let tunai = 0, kasbon = 0, omzet = 0, trxKasbon = 0;
+  for (const s of salesIn(from, to)) {
+    const cr = s.credit ? s.credit.amount : 0; const k = dstr(new Date(s.ts)); const e = get(k);
+    e.tunai += s.total - cr; e.kasbon += cr; e.trx++; tunai += s.total - cr; kasbon += cr; omzet += s.total; if (cr) trxKasbon++;
+  }
+  let manual = 0, bayar = 0, nBayar = 0;
+  for (const l of S.ledger) {
+    if (l.ts < t0 || l.ts >= t1) continue; const e = get(dstr(new Date(l.ts)));
+    if (l.type === 'BAYAR') { e.bayar += l.amount; bayar += l.amount; nBayar++; }
+    else if (!l.saleId) { e.manual += l.amount; manual += l.amount; }
+  }
+  const balAt = (id, cut) => S.ledger.reduce((s, l) => (l.ts < cut && (id === null || l.custId === id) ? s + (l.type === 'UTANG' ? l.amount : -l.amount) : s), 0);
+  const awal = balAt(null, t0), akhir = balAt(null, t1);
+  const owing = [...S.cust.values()].map(c => ({ c, bal: balAt(c.id, t1) })).filter(x => x.bal > 0).sort((a, b) => b.bal - a.bal);
+  const days = [...day.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => ({ d: k, ...v }));
+  return { from, to, omzet, tunai, kasbon, trxKasbon, manual, bayar, nBayar, uangMasuk: tunai + bayar, awal, akhir, owing, days,
+    cocok: awal + kasbon + manual - bayar === akhir };
 }

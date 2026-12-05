@@ -74,10 +74,32 @@ function buildReport(from, to) {
     if (q <= 0) habis.push(it); else if (!sold.has(it.id)) idle.push({ it, qty: q, val: q * (it.buy || 0) });
   }
   idle.sort((a, b) => b.val - a.val);
-  return { from, to, len, cur, prev, bars, top, totalItems: items.length, noCostLines, buy, exp, rugi, habis, idle, nilai };
+  const kas = kasReport(from, to);
+  return { kas, from, to, len, cur, prev, bars, top, totalItems: items.length, noCostLines, buy, exp, rugi, habis, idle, nilai };
 }
 
 const delta = (a, b) => (b > 0 ? ((a >= b ? '▲ ' : '▼ ') + Math.abs(Math.round((a - b) / b * 100)) + '% dari periode sebelumnya') : 'periode sebelumnya belum ada data');
+
+function kasHTML(k) {
+  const ada = k.omzet || k.bayar || k.manual || k.akhir || k.awal;
+  if (!ada) return `<h3>Uang Tunai & Kasbon</h3><p class="muted">Belum ada data pada periode ini.</p>`;
+  const lim = kasbonLimit();
+  return `<h3>Uang Tunai & Kasbon</h3>
+  <div class="tw"><table class="rt"><tbody>
+    <tr><td>Omzet penjualan</td><td class="n">${rp(k.omzet)}</td></tr>
+    <tr><td>&nbsp;&nbsp;− dicatat sebagai kasbon (${k.trxKasbon} transaksi)</td><td class="n">${rp(k.kasbon)}</td></tr>
+    <tr><td><b>Uang tunai dari penjualan</b></td><td class="n"><b>${rp(k.tunai)}</b></td></tr>
+    <tr><td>+ Pembayaran kasbon diterima (${k.nBayar}×)</td><td class="n">${rp(k.bayar)}</td></tr>
+    <tr><td><b>Total uang masuk</b></td><td class="n"><b>${rp(k.uangMasuk)}</b></td></tr>
+  </tbody></table></div>
+  <p class="muted">Kasbon: awal periode ${rp(k.awal)} + kasbon baru ${rp(k.kasbon + k.manual)}${k.manual ? ' (termasuk catatan manual ' + rp(k.manual) + ')' : ''} − dibayar ${rp(k.bayar)} = <b>${rp(k.akhir)}</b> belum dibayar di akhir periode${k.cocok ? '' : ' ⚠️ (selisih hitungan, cek riwayat)'}.</p>
+  ${k.days.length ? `<div class="tw"><table class="rt"><thead><tr><th>Tanggal</th><th class="n">Tunai jual</th><th class="n">Bayar kasbon</th><th class="n">Kasbon baru</th></tr></thead><tbody>
+    ${k.days.slice(-31).map(d => `<tr><td>${fmtDate(d.d)}</td><td class="n">${rp(d.tunai)}</td><td class="n">${rp(d.bayar)}</td><td class="n">${rp(d.kasbon + d.manual)}</td></tr>`).join('')}
+    </tbody></table></div>${k.days.length > 31 ? '<p class="muted">Menampilkan 31 hari terakhir. Semua hari ada di file Excel.</p>' : ''}` : ''}
+  ${k.owing.length ? `<h4 style="margin:10px 0 4px">Pelanggan yang belum membayar (akhir periode)</h4><div class="tw"><table class="rt"><thead><tr><th>Pelanggan</th><th class="n">Sisa kasbon</th>${lim > 0 ? '<th class="n">Sisa batas</th>' : ''}</tr></thead><tbody>
+    ${k.owing.slice(0, 15).map(x => `<tr><td>${esc(x.c.name)}</td><td class="n">${rp(x.bal)}</td>${lim > 0 ? `<td class="n">${rp(Math.max(0, lim - x.bal))}</td>` : ''}</tr>`).join('')}
+    </tbody><tfoot><tr><td>Total (${k.owing.length} pelanggan)</td><td class="n">${rp(k.akhir)}</td>${lim > 0 ? '<td></td>' : ''}</tr></tfoot></table></div>${k.owing.length > 15 ? '<p class="muted">15 terbesar ditampilkan.</p>' : ''}` : ''}`;
+}
 
 function reportHTML(r) {
   const name = S.meta.storeName || 'Toko Saya';
@@ -97,6 +119,8 @@ function reportHTML(r) {
     <div><small>Uang di barang (modal)</small><b>${rp(r.nilai)}</b><em>${S.items.size.toLocaleString('id-ID')} jenis barang</em></div>
   </div>
   ${r.noCostLines ? `<p class="rwarn">⚠️ ${r.noCostLines} baris penjualan memakai barang yang harga belinya belum diisi, sehingga untungnya dihitung penuh. Isi harga beli di menu Barang agar untung lebih akurat.</p>` : ''}
+
+  ${kasHTML(r.kas)}
 
   <h3>Penjualan ${r.bars.length > 0 && r.len > 70 ? 'per minggu' : 'per hari'}</h3>
   ${r.cur.trx ? `<div class="rbars">${r.bars.map(b => `<i style="height:${Math.max(2, Math.round(b.v / maxBar * 100))}%" title="${fmtDate(b.d)}: ${rp(b.v)}"></i>`).join('')}</div>

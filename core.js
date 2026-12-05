@@ -223,7 +223,7 @@ async function importBackup(text) {
   (d.customers || []).forEach(x => ops.push({ s: 'customers', put: x }));
   (d.ledger || []).forEach(x => ops.push({ s: 'ledger', put: x }));
   if (Array.isArray(d.meta)) { // cadangan versi 2 menyimpan pengaturan dan ringkasan tren
-    for (const k of ['trend', 'closed', 'lastClose', 'storeName', 'opname', 'opnameLast']) ops.push({ s: 'meta', del: k });
+    for (const k of ['trend', 'closed', 'lastClose', 'storeName', 'opname', 'opnameLast', 'kasbonLimit']) ops.push({ s: 'meta', del: k });
     d.meta.forEach(x => ops.push({ s: 'meta', put: x }));
   }
   d.items.forEach(x => ops.push({ s: 'items', put: x }));
@@ -233,7 +233,7 @@ async function importBackup(text) {
 }
 async function wipeAll() {
   await commit([{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'customers', clear: true }, { s: 'ledger', clear: true },
-    { s: 'meta', del: 'trend' }, { s: 'meta', del: 'closed' }, { s: 'meta', del: 'lastClose' }, { s: 'meta', del: 'opname' }, { s: 'meta', del: 'opnameLast' }, { s: 'meta', del: 'pin' }, { s: 'meta', del: 'pinMin' }]);
+    { s: 'meta', del: 'trend' }, { s: 'meta', del: 'closed' }, { s: 'meta', del: 'lastClose' }, { s: 'meta', del: 'opname' }, { s: 'meta', del: 'opnameLast' }, { s: 'meta', del: 'pin' }, { s: 'meta', del: 'pinMin' }, { s: 'meta', del: 'kasbonLimit' }]);
   await loadAll();
 }
 
