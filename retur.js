@@ -62,11 +62,11 @@ function returDetail(id) {
     <div class="card"><b>${esc(r.name)}</b> ×${r.qty} ${esc(r.unit)}<br><span class="muted">${fmtTime(r.ts)}</span><br>
     ${r.type === 'CUST' ? `Kondisi: ${r.cond === 'BAIK' ? 'bagus (stok kembali)' : 'rusak (stok tidak kembali)'}<br>` : `Supplier: ${esc(r.supplier || '-')}<br>`}
     ${retLabel[r.pay]}${r.pay === 'TUKAR' ? '' : ': <b>' + rp(r.value) + '</b>'}${c ? '<br>Pelanggan: ' + esc(c.name) : ''}${r.note ? '<br>Catatan: ' + esc(r.note) : ''}</div>
-    <div class="btnrow"><button class="btn ghost" id="x">Tutup</button><button class="btn red" id="del">Batalkan return</button></div>`, {
+    <div class="btnrow"><button class="btn ghost" id="x">Tutup</button><button class="btn ghost" id="ed">Ubah</button><button class="btn red" id="del">Batalkan</button></div>`, {
     onMount: (m, close) => {
-      $('#x', m).onclick = close;
+      $('#x', m).onclick = close; $('#ed', m).onclick = () => { close(); returEdit(r); };
       $('#del', m).onclick = async () => {
-        if (!(await ask('Batalkan return ini? Stok' + (r.pay === 'KASBON' ? ' dan potongan kasbon' : '') + ' dikembalikan seperti semula.', 'Batalkan return', true))) return;
+        if (!(await approve('Batalkan return', esc(r.name) + ' ×' + r.qty + '<br>Stok' + (r.pay === 'KASBON' ? ' dan potongan kasbon' : '') + ' dikembalikan seperti semula.', { ok: 'Setujui & batalkan', danger: true }))) return;
         await batalRetur(r); close(); toast('Return dibatalkan.'); viewRetur();
       };
     },

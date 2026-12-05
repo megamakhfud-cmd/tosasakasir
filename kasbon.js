@@ -108,7 +108,7 @@ function custDetail(id) {
     <div class="btnrow"><button class="btn pri" id="pay" ${bal > 0 ? '' : 'disabled'}>💵 Terima bayar</button><button class="btn ghost" id="add">➕ Tambah utang</button></div>
     ${bal > 0 && c.phone ? '<button class="btn ghost full" id="wa" style="margin-top:8px">💬 Ingatkan lewat WhatsApp</button>' : ''}
     <div class="sec">Riwayat</div>
-    ${led.length ? `<div class="tw"><table class="rt"><tbody>${led.slice(0, 40).map(e => `<tr><td>${fmtTime(e.ts)}</td><td>${e.type === 'UTANG' ? 'Utang' : '<b class="up">Bayar</b>'}${e.note ? `<br><small class="muted">${esc(e.note)}</small>` : ''}</td><td class="n ${e.type === 'UTANG' ? 'dn' : 'up'}">${e.type === 'UTANG' ? '+' : '−'}${rp(e.amount)}</td></tr>`).join('')}</tbody></table></div>${led.length > 40 ? '<p class="muted">40 catatan terbaru.</p>' : ''}` : '<p class="muted">Belum ada catatan.</p>'}
+    ${led.length ? `<div class="tw"><table class="rt"><tbody>${led.slice(0, 40).map(e => `<tr><td>${fmtTime(e.ts)}</td><td>${e.type === 'UTANG' ? 'Utang' : '<b class="up">Bayar</b>'}${e.note ? `<br><small class="muted">${esc(e.note)}</small>` : ''}</td><td class="n ${e.type === 'UTANG' ? 'dn' : 'up'}">${e.type === 'UTANG' ? '+' : '−'}${rp(e.amount)}${e.saleId || e.retId ? '' : `<br><button class="btn sm ghost" data-le="${e.id}">Ubah</button> <button class="btn sm red" data-ld="${e.id}">Hapus</button>`}</td></tr>`).join('')}</tbody></table></div>${led.length > 40 ? '<p class="muted">40 catatan terbaru.</p>' : ''}` : '<p class="muted">Belum ada catatan.</p>'}
     <div class="btnrow" style="margin-top:12px"><button class="btn ghost" id="ed">Ubah data</button><button class="btn ghost" id="x">Tutup</button></div>`, {
     onMount: (m, close) => {
       $('#x', m).onclick = () => { close(); if (TAB === 'kasbon') viewKasbon(); };
@@ -119,6 +119,8 @@ function custDetail(id) {
         window.open('https://wa.me/' + waNumber(c.phone) + '?text=' + encodeURIComponent(msg), '_blank');
       };
       $('#ed', m).onclick = () => { close(); editCustDialog(id); };
+      $$('[data-le]', m).forEach(b => b.onclick = () => { const e = S.ledger.find(x => x.id === b.dataset.le); if (e) { close(); ledgerEdit(e); } });
+      $$('[data-ld]', m).forEach(b => b.onclick = () => { const e = S.ledger.find(x => x.id === b.dataset.ld); if (e) { close(); ledgerDelete(e); } });
     },
     onClose: () => { if (TAB === 'kasbon') viewKasbon(); },
   });
@@ -175,7 +177,7 @@ function editCustDialog(id) {
         c.name = n; c.phone = $('#p', m).value.trim(); await saveCust(c); close(); toast('Tersimpan ✅', 2500); custDetail(id);
       };
       $('#del', m).onclick = async () => {
-        if (!(await ask('Hapus pelanggan "' + c.name + '" beserta riwayat kasbonnya?', 'Hapus', true))) return;
+        if (!(await approve('Hapus pelanggan', esc(c.name) + '<br>Seluruh riwayat kasbonnya ikut terhapus.', { ok: 'Setujui & hapus', danger: true }))) return;
         const ops = [{ s: 'customers', del: id }]; S.ledger.filter(e => e.custId === id).forEach(e => ops.push({ s: 'ledger', del: e.id }));
         await commit(ops); S.cust.delete(id); S.ledger = S.ledger.filter(e => e.custId !== id);
         close(); toast('Pelanggan dihapus.', 2500); if (TAB === 'kasbon') viewKasbon();

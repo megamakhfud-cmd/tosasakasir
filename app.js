@@ -236,8 +236,10 @@ function drawGrid() {
 function updateBar() {
   const b = $('#cartbar'); if (!b) return;
   if (!S.cart.length) { b.innerHTML = ''; return; }
-  b.innerHTML = `<button class="cb" id="openCart"><span>🛒 ${S.cart.length} item</span><b>${rp(cartTotal())}</b><em>Lihat & bayar ›</em></button>`;
+  b.innerHTML = `<div class="cb2"><button class="cbinfo" id="openCart" aria-label="Lihat isi keranjang"><span>🛒 ${S.cart.length} item · lihat ›</span><b>${rp(cartTotal())}</b></button><button class="btn red" id="cbx">Batal</button><button class="btn pri" id="cbp">Bayar</button></div>`;
   $('#openCart').onclick = openCart;
+  $('#cbp').onclick = payDialog;
+  $('#cbx').onclick = async () => { if (await ask('Batalkan penjualan ini? ' + S.cart.length + ' item di keranjang akan dikosongkan.', 'Ya, batalkan', true)) { S.cart = []; renderCart(); toast('Keranjang dikosongkan.'); } };
 }
 function needOf(itemId) { return S.cart.filter(l => l.itemId === itemId).reduce((s, l) => s + l.qty * (unitsOf(S.items.get(l.itemId)).find(u => u.k === l.u)?.n || 1), 0); }
 function updateTotals() {
@@ -357,8 +359,11 @@ function viewMasuk() {
       <button class="btn ghost full" id="nota" style="margin-top:8px">📷 Masuk dari foto nota (pakai Gem)</button>
       <div id="sugg"></div>
       <h3>Masuk hari ini (${rows.length})</h3>
-      ${rows.length ? rows.slice(0, 20).map(e => { const it = S.items.get(e.itemId); return it ? `<div class="ir"><div><span class="n">${esc(it.name)}</span><small>${fmtTime(e.ts)}${e.exp ? ' · ED ' + fmtDate(e.exp) : ''}</small></div><div class="r"><b>+${e.uq} ${esc(e.unit)}</b></div></div>` : ''; }).join('') : '<div class="empty">Belum ada barang masuk hari ini.</div>'}`;
+      ${rows.length ? rows.slice(0, 20).map(e => { const it = S.items.get(e.itemId); return it ? `<div class="ir"><div><span class="n">${esc(it.name)}</span><small>${fmtTime(e.ts)}${e.exp ? ' · ED ' + fmtDate(e.exp) : ''}</small></div><div class="r"><b>+${e.uq} ${esc(e.unit)}</b><br><button class="btn sm ghost" data-mi="${e.id}">Ubah</button> <button class="btn sm red" data-md="${e.id}">Hapus</button></div></div>` : ''; }).join('') : '<div class="empty">Belum ada barang masuk hari ini.</div>'}`;
     $('#nota').onclick = notaDialog;
+    const evOf = id => rows.find(x => x.id === id);
+    $$('[data-mi]').forEach(b => b.onclick = () => masukEdit(evOf(b.dataset.mi)));
+    $$('[data-md]').forEach(b => b.onclick = () => masukDelete(evOf(b.dataset.md)));
     const pick = it => { S.masuk = { it, k: 'S' }; viewMasuk(); };
     bindSearch(v, {
       onPick: pick, onScan: hit => { S.masuk = { it: hit.it, k: hit.u }; viewMasuk(); },
@@ -541,7 +546,7 @@ function openItemForm(it, pre, onDone) {
       g('cancel').onclick = close;
       const del = g('del');
       if (del) del.onclick = async () => {
-        if (!(await ask('Hapus "' + d.name + '" beserta riwayat stoknya? Tidak bisa dibatalkan.', 'Hapus', true))) return;
+        if (!(await approve('Hapus barang', esc(d.name) + '<br>Seluruh riwayat stoknya ikut terhapus dan tidak bisa dibatalkan.', { ok: 'Setujui & hapus', danger: true }))) return;
         await deleteItem(d.id); close(); toast('Barang dihapus.'); onDone && onDone(null);
       };
       g('save').onclick = async () => {
@@ -574,7 +579,7 @@ function viewLainnya() {
   $('#view').innerHTML = `<h2>Lainnya</h2>
     <div class="sec">Hari ini</div>
     <div class="sum"><div><b>${rp(omzet)}</b><span>penjualan (${td.length} transaksi)</span></div><div><b>${rp(laba)}</b><span>perkiraan untung kotor</span></div></div>
-    <div id="hist">${td.length ? td.slice(0, 15).map(s => `<div class="ir"><div><span class="n">${fmtTime(s.ts)} · ${s.lines.length} barang${s.qris ? ' · QRIS' + (s.qris < s.total ? ' ' + rp(s.qris) : '') : ''}</span><small>${esc(s.lines.map(l => l.name + ' ×' + l.qty).join(', ').slice(0, 90))}</small></div><div class="r"><b>${rp(s.total)}</b><br><button class="btn sm ghost" data-void="${s.id}">Batalkan</button></div></div>`).join('') : '<div class="empty">Belum ada penjualan hari ini.</div>'}</div>
+    <div id="hist">${td.length ? td.slice(0, 15).map(s => `<div class="ir"><div><span class="n">${fmtTime(s.ts)} · ${s.lines.length} barang${s.qris ? ' · QRIS' + (s.qris < s.total ? ' ' + rp(s.qris) : '') : ''}</span><small>${esc(s.lines.map(l => l.name + ' ×' + l.qty).join(', ').slice(0, 90))}</small></div><div class="r"><b>${rp(s.total)}</b><br><button class="btn sm ghost" data-sedit="${s.id}">Ubah</button> <button class="btn sm red" data-void="${s.id}">Batalkan</button></div></div>`).join('') : '<div class="empty">Belum ada penjualan hari ini.</div>'}</div>
 
     <div class="sec">Tutup periode (disarankan tiap 2 bulan)</div>
     <p class="muted">Menyimpan arsip Excel lalu mengosongkan riwayat penjualan lama. Stok dan tanggal kedaluwarsa tetap. ${(() => { const a = periodAge(); return a ? 'Sudah <b>' + a.days + ' hari</b> sejak ' + (a.fromClose ? 'tutup periode terakhir' : 'penjualan pertama') + '.' : ''; })()}</p>
@@ -612,9 +617,9 @@ function viewLainnya() {
     <button class="btn red full" id="wipe" style="margin-top:14px">Hapus semua data di HP ini</button>`;
   $$('[data-void]').forEach(b => b.onclick = async () => {
     const s = S.sales.find(x => x.id === b.dataset.void); if (!s) return;
-    if (!(await ask('Batalkan penjualan ' + rp(s.total) + '? Stok dikembalikan.', 'Batalkan penjualan', true))) return;
-    await voidSale(s); toast('Penjualan dibatalkan, stok dikembalikan.'); viewLainnya();
+    if (await saleDelete(s)) viewLainnya();
   });
+  $$('[data-sedit]').forEach(b => b.onclick = () => { const s = S.sales.find(x => x.id === b.dataset.sedit); if (s) saleEdit(s); });
   $('#close').onclick = tutupDialog;
   $('#bk').onclick = backupNow;
   $('#pin').onclick = pinDialog;

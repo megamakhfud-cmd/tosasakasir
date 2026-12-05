@@ -108,3 +108,27 @@ function pinDialog() { // atur / ubah / matikan PIN
     },
   });
 }
+
+/* ===== Persetujuan: ubah / hapus / batalkan harus disetujui dulu =====
+   Tampil ringkasan apa yang akan terjadi. Kalau PIN toko aktif, pemilik harus mengetik PIN untuk menyetujui
+   (jadi kasir tidak bisa membatalkan atau menghapus sendiri). Hasil: true = disetujui, false = ditolak. */
+function approve(title, detailHtml, { ok = 'Setujui', danger = false } = {}) {
+  return new Promise(res => {
+    let done = false, fails = 0; const fin = v => { if (!done) { done = true; res(v); } };
+    const needPin = !!S.meta.pin;
+    modal(`<h3>🔐 Persetujuan</h3><div class="card"><b>${esc(title)}</b><div style="margin-top:6px;font-size:14px">${detailHtml}</div></div>
+      ${needPin ? '<label>PIN pemilik untuk menyetujui</label><input id="ap" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">' : '<p class="muted">Periksa dulu, lalu tekan Setujui.</p>'}
+      <div class="btnrow"><button class="btn ghost" id="no">Tolak</button><button class="btn ${danger ? 'red' : 'pri'}" id="yes">${esc(ok)}</button></div>`, {
+      sticky: true, onClose: () => fin(false),
+      onMount: (m, close) => {
+        $('#no', m).onclick = close;
+        $('#yes', m).onclick = async () => {
+          if (needPin) {
+            if (!(await pinCheck($('#ap', m).value.trim()))) { fails++; toast(fails >= 3 ? 'PIN salah 3 kali. Persetujuan ditolak.' : 'PIN salah.', 3000); if (fails >= 3) close(); return; }
+          }
+          fin(true); close();
+        };
+      },
+    });
+  });
+}
