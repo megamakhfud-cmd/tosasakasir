@@ -29,9 +29,12 @@ function showLock() {
     const len = S.meta.pin.len || 4; let cur = '';
     w.innerHTML = `<div class="lockbox"><div class="lockic">🔒</div><h2>${esc(S.meta.storeName || APP_NAME)}</h2><p class="muted" id="lm">Masukkan PIN</p>
       <div class="dots" id="dots"></div>
+      <button class="btn sm ghost" id="peek" type="button" style="margin:0 auto 10px;display:block" aria-label="Lihat angka PIN">👁 Lihat angka</button>
       <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-k="${n}">${n}</button>`).join('')}<button data-k="x" aria-label="Hapus">⌫</button><button data-k="0">0</button><button data-k="f" style="font-size:13px">Lupa PIN?</button></div></div>`;
     document.body.appendChild(w);
-    const dots = () => { $('#dots', w).innerHTML = Array.from({ length: len }, (_, i) => `<i class="${i < cur.length ? 'on' : ''}"></i>`).join(''); };
+    let peek = false;
+    const dots = () => { $('#dots', w).innerHTML = peek && cur ? `<b style="font-size:28px;letter-spacing:8px;min-height:20px">${cur}</b>` : Array.from({ length: len }, (_, i) => `<i class="${i < cur.length ? 'on' : ''}"></i>`).join(''); };
+    $('#peek', w).onclick = () => { peek = !peek; $('#peek', w).textContent = peek ? '🙈 Sembunyikan' : '👁 Lihat angka'; dots(); };
     const msg = (t, bad) => { const m = $('#lm', w); m.textContent = t; m.style.color = bad ? 'var(--red)' : ''; };
     dots();
     const press = async k => {
@@ -76,6 +79,16 @@ document.addEventListener('visibilitychange', () => {
   else if (PIN.hiddenAt && Date.now() - PIN.hiddenAt >= (S.meta.pinMin ?? 5) * 60000) showLock();
 });
 
+function addEyes(root) { // ikon mata untuk melihat / menyembunyikan isi kolom PIN
+  $$('input[type=password]', root).forEach(inp => {
+    const wrap = document.createElement('div'); wrap.style.position = 'relative'; inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp);
+    inp.style.paddingRight = '56px';
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = '👁'; b.setAttribute('aria-label', 'Lihat PIN');
+    b.style.cssText = 'position:absolute;right:4px;top:4px;bottom:4px;width:48px;border:0;background:none;font-size:22px';
+    b.onclick = () => { const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.textContent = show ? '🙈' : '👁'; b.setAttribute('aria-label', show ? 'Sembunyikan PIN' : 'Lihat PIN'); };
+    wrap.appendChild(b);
+  });
+}
 function pinDialog() { // atur / ubah / matikan PIN
   const has = !!S.meta.pin;
   modal(`<h3>🔒 Kunci PIN</h3>
@@ -88,6 +101,7 @@ function pinDialog() { // atur / ubah / matikan PIN
     <div class="btnrow"><button class="btn ghost" id="no">Batal</button><button class="btn pri" id="ok">Simpan</button></div>
     ${has ? '<button class="btn red full" id="off" style="margin-top:8px">Matikan PIN</button>' : ''}`, {
     onMount: (m, close) => {
+      addEyes(m);
       $('#no', m).onclick = close;
       const old = async () => { if (!has) return true; if (await pinCheck($('#p0', m).value)) return true; toast('PIN saat ini salah.', 3500); return false; };
       $('#ok', m).onclick = async () => {
@@ -121,6 +135,7 @@ function approve(title, detailHtml, { ok = 'Setujui', danger = false } = {}) {
       <div class="btnrow"><button class="btn ghost" id="no">Tolak</button><button class="btn ${danger ? 'red' : 'pri'}" id="yes">${esc(ok)}</button></div>`, {
       sticky: true, onClose: () => fin(false),
       onMount: (m, close) => {
+        addEyes(m);
         $('#no', m).onclick = close;
         $('#yes', m).onclick = async () => {
           if (needPin) {
