@@ -6,7 +6,7 @@ async function backupNow() {
   try {
     const r = await exportBackup({ share: true });
     if (r.cancelled) { toast('Cadangan dibatalkan.', 2500); return r; }
-    toast(r.shared ? `Cadangan dikirim ✅ (${r.items} barang, ${r.sales} penjualan). Pastikan tersimpan di Drive atau email.` : `Cadangan diunduh (${r.items} barang, ${r.sales} penjualan). Simpan file-nya di tempat aman.`, 6000);
+    toast(r.shared ? `Cadangan dikirim ✅ (${r.items} barang, ${r.sales} penjualan). Pastikan tersimpan di WhatsApp/Drive.` : `Cadangan diunduh (${r.items} barang, ${r.sales} penjualan). Simpan file-nya di tempat aman.`, 6000);
     updateChip(); if (TAB === 'lainnya') viewLainnya();
     return r;
   } catch (e) { toast('Gagal mencadangkan: ' + (e.message || e), 6000); }
