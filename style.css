@@ -205,3 +205,6 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
   body.plabel .labels{display:grid!important;grid-template-columns:repeat(4,1fr);max-height:none!important;overflow:visible!important;background:none!important;gap:4mm;padding:0}
   body.plabel .lb{border:1px solid #bbb;-webkit-print-color-adjust:exact}
 }
+
+/* Lembar opname cetak: baris lebih tinggi, bergaris untuk ditulis tangan */
+@media print{.rt.ruled td{border:1px solid #999;padding:8px 6px}}

@@ -86,7 +86,7 @@ function render() {
   $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB));
   $('#gear').classList.toggle('on', TAB === 'lainnya');
   $('#back').hidden = TAB === 'beranda';
-  ({ beranda: viewBeranda, jual: viewJual, masuk: viewMasuk, stok: viewStok, barang: viewBarang, lainnya: viewLainnya, laporan: viewLaporan, tren: viewTren, opname: viewOpname, kasbon: viewKasbon, retur: viewRetur, hutang: viewHutang })[TAB]();
+  ({ beranda: viewBeranda, jual: viewJual, masuk: viewMasuk, stok: viewStok, barang: viewBarang, lainnya: viewLainnya, laporan: viewLaporan, tren: viewTren, opname: viewOpname, kasbon: viewKasbon, retur: viewRetur, hutang: viewHutang, pilih: viewPilih })[TAB]();
   updateChip();
 }
 function updateChip() {

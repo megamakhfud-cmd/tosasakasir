@@ -172,7 +172,8 @@ function viewLaporan() {
     ${LP.mode === 'atur' ? `<div class="grid2"><div><label>Dari</label><input id="lf" type="date" value="${from}"></div><div><label>Sampai</label><input id="lt" type="date" value="${to}"></div></div>` : ''}
     <div class="grid2"><div><label>Urutkan barang terlaris menurut</label><select id="ls"><option value="qty" ${LP.sort === 'qty' ? 'selected' : ''}>Jumlah terjual</option><option value="omz" ${LP.sort === 'omz' ? 'selected' : ''}>Omzet</option><option value="laba" ${LP.sort === 'laba' ? 'selected' : ''}>Untung</option></select></div>
       <div><label>Nama toko di kop laporan</label><input id="ln" value="${esc(S.meta.storeName || '')}" placeholder="mis. Dinar Mart"></div></div>
-    <div class="row" style="margin:12px 0"><button class="btn pri" id="prn">🖨️ Cetak / PDF</button><button class="btn ghost" id="xls">📊 Unduh Excel</button><button class="btn ghost" id="trn">📈 Lihat Tren</button></div></div>
+    <div class="row" style="margin:12px 0"><button class="btn pri" id="prn">🖨️ Cetak / PDF</button><button class="btn ghost" id="xls">📊 Unduh Excel</button><button class="btn ghost" id="trn">📈 Lihat Tren</button></div>
+    <button class="btn ghost full" id="plh" style="margin-bottom:12px">📋 Daftar produk & lembar stok opname (pilih barang)</button></div>
     <div id="rpt">${reportHTML(buildReport(from, to))}</div>`;
   $$('[data-m]').forEach(b => b.onclick = () => { LP.mode = b.dataset.m; if (LP.mode === 'atur' && !LP.from) { LP.from = from; LP.to = to; } viewLaporan(); });
   const lf = $('#lf'), lt = $('#lt');
@@ -181,6 +182,7 @@ function viewLaporan() {
   $('#ln').onchange = async e => { await setMeta('storeName', e.target.value.trim()); viewLaporan(); };
   $('#xls').onclick = exportExcel;
   $('#trn').onclick = () => go('tren');
+  $('#plh').onclick = () => go('pilih');
   $('#prn').onclick = () => {
     const old = document.title; document.title = 'Laporan ' + (S.meta.storeName || APP_NAME) + ' ' + fmtDate(from).replace(/\//g, '-') + ' sd ' + fmtDate(to).replace(/\//g, '-');
     const back = () => { document.title = old; window.removeEventListener('afterprint', back); };
