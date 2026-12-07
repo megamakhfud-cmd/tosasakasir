@@ -27,9 +27,11 @@ function ask(msg, ok = 'Ya', danger = false) {
     });
   });
 }
+let audioCtx = null, lastBeep = 0;
 function beep() {
   try {
-    const a = new (window.AudioContext || window.webkitAudioContext)(); const o = a.createOscillator(); const g = a.createGain();
+    if (Date.now() - lastBeep < 400) return; lastBeep = Date.now();
+    const a = audioCtx || (audioCtx = new (window.AudioContext || window.webkitAudioContext)()); if (a.state === 'suspended') a.resume(); const o = a.createOscillator(); const g = a.createGain();
     o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = 0.08; o.start(); o.stop(a.currentTime + 0.1);
   } catch (e) { /* tidak apa-apa */ }
 }
@@ -207,21 +209,24 @@ function viewBeranda() {
 
 /* ======================= TRANSAKSI (penjualan, banyak barang sekaligus) ======================= */
 const cartTotal = () => S.cart.reduce((s, l) => s + l.qty * l.price, 0);
+let CARTSEQ = 0; // urutan terakhir ditambahkan: yang terbaru tampil paling atas (struk tetap urutan awal)
+const cartPcs = () => S.cart.reduce((s, l) => s + l.qty, 0);
 function addToCart(it, k = 'S') {
   const us = unitsOf(it); const u = us.find(x => x.k === k) || us[0];
   const ex = S.cart.find(l => l.itemId === it.id && l.u === u.k);
-  if (ex) { ex.qty++; reprice(ex); } else { const l = { id: uid(), itemId: it.id, u: u.k, qty: 1, price: u.price }; reprice(l); S.cart.push(l); }
-  renderCart();
+  let l = ex; if (l) l.qty++; else { l = { id: uid(), itemId: it.id, u: u.k, qty: 1, price: u.price }; S.cart.push(l); }
+  reprice(l); l.at = ++CARTSEQ; beep(); renderCart();
 }
 function viewJual() {
   $('#view').innerHTML = `<h2>Transaksi</h2>
     <div class="searchrow"><input id="q" type="search" placeholder="Scan barcode atau ketik nama barang" autocomplete="off" enterkeyhint="search"><button class="btn sq" id="scan" aria-label="Scan kamera">📷</button></div>
     <div id="sugg"></div>
+    <div id="lastadd" role="status" hidden></div>
     <div id="cartlist"></div>
     <div id="cartbar"></div>`;
   bindSearch($('#view'), {
     onPick: it => addToCart(it, 'S'),
-    onScan: hit => { addToCart(hit.it, hit.u); toast('+ ' + hit.it.name + ' (' + unitsOf(hit.it).find(x => x.k === hit.u).name + ')', 1200); },
+    onScan: hit => addToCart(hit.it, hit.u),
   });
   const list = $('#cartlist');
   const lineOf = e => { const ln = e.target.closest('.line'); return ln ? S.cart.find(x => x.id === ln.dataset.l) : null; };
@@ -245,21 +250,28 @@ function viewJual() {
 function updateBar() {
   const b = $('#cartbar'); if (!b) return;
   if (!S.cart.length) { b.innerHTML = ''; return; }
-  b.innerHTML = `<div class="cb2"><div class="cbinfo"><span>🛒 ${S.cart.length} barang · total</span><b>${rp(cartTotal())}</b></div><button class="btn red" id="cbx">Batal</button><button class="btn pri" id="cbp">Bayar</button></div>`;
+  b.innerHTML = `<div class="cb2"><div class="cbinfo"><span>🛒 ${S.cart.length} jenis · <b class="pcs">${cartPcs()} pcs</b></span><b>${rp(cartTotal())}</b></div><button class="btn red" id="cbx">Batal</button><button class="btn pri" id="cbp">Bayar</button></div>`;
   $('#cbp').onclick = payDialog;
   $('#cbx').onclick = async () => { if (await ask('Batalkan transaksi ini? ' + S.cart.length + ' barang akan dikosongkan dari daftar.', 'Ya, batalkan', true)) { S.cart = []; DISC = 0; renderCart(); toast('Transaksi dibatalkan.'); } };
 }
 function needOf(itemId) { return S.cart.filter(l => l.itemId === itemId).reduce((s, l) => s + l.qty * (unitsOf(S.items.get(l.itemId)).find(u => u.k === l.u)?.n || 1), 0); }
 function updateTotals() {
   S.cart.forEach(l => { const e = $(`.line[data-l="${l.id}"] .sub`); if (e) e.textContent = rp(l.qty * l.price); });
-  updateBar();
+  updateBar(); showLast();
 }
-function renderCart() { updateBar(); const c = $('#cartlist'); if (c) fillCart(c); }
+const lastLine = () => S.cart.reduce((m, l) => ((l.at || 0) > (m ? m.at : 0) ? l : m), null);
+function showLast() {
+  const e = $('#lastadd'); if (!e) return; const l = lastLine(), it = l && S.items.get(l.itemId);
+  e.hidden = !it;
+  if (it) e.innerHTML = `✅ ${esc(it.name)} → <b>${l.qty} ${esc((unitsOf(it).find(x => x.k === l.u) || unitsOf(it)[0]).name)}</b>`;
+}
+function renderCart() { updateBar(); showLast(); const c = $('#cartlist'); if (c) fillCart(c); }
 function fillCart(c) {
-  c.innerHTML = S.cart.length ? S.cart.map(l => {
+  const newest = lastLine();
+  c.innerHTML = S.cart.length ? [...S.cart].sort((a, b) => (b.at || 0) - (a.at || 0)).map(l => {
     const it = S.items.get(l.itemId); if (!it) return '';
     const us = unitsOf(it); const st = S.stock.get(it.id) || { qty: 0 }; const bad = needOf(it.id) > st.qty;
-    return `<div class="line" data-l="${l.id}">
+    return `<div class="line${l === newest ? ' hit' : ''}" data-l="${l.id}">
       <div class="l1"><b>${esc(it.name)}</b><button class="x" data-act="del" aria-label="Hapus">✕</button></div>
       <div class="l2">
         <select data-act="unit" aria-label="Satuan">${us.map(u => `<option value="${u.k}" ${u.k === l.u ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>
@@ -276,7 +288,7 @@ function payDialog() {
   const disc = payDisc(), total = cartTotal() - disc; let cash = '';
   const over = S.cart.some(l => needOf(l.itemId) > (S.stock.get(l.itemId)?.qty ?? 0));
   const quick = [...new Set([...[5000, 10000, 20000, 50000, 100000].filter(x => x >= total)])].slice(0, 4);
-  modal(`<div class="paytot"><small>Total bayar</small><b>${rp(total)}</b>${disc ? `<small>sudah diskon ${rp(disc)}</small>` : ''}</div>
+  modal(`<div class="paytot"><small>Total bayar · ${S.cart.length} jenis, ${cartPcs()} pcs</small><b>${rp(total)}</b>${disc ? `<small>sudah diskon ${rp(disc)}</small>` : ''}</div>
     <button class="btn ghost full" id="dc" style="margin-bottom:8px">🏷️ ${disc ? 'Ubah diskon' : 'Beri diskon'}</button>
     ${over ? '<p class="muted" style="color:var(--red)">⚠️ Ada barang yang stok tercatatnya kurang. Tetap bisa disimpan, cek lagi di Stok.</p>' : ''}
     <div class="cashbox"><small>Uang diterima</small><b id="cashv">Rp0</b></div>

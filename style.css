@@ -226,3 +226,10 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
   body.pstruk .strukbox{max-height:none!important;overflow:visible!important;background:none!important;padding:0!important}
   body.pstruk .struk{margin:0;padding:0}
 }
+
+/* Transaksi: barang yang baru bertambah */
+#lastadd{background:#111;color:#fff;border-radius:12px;padding:10px 14px;margin:8px 0;font-size:16px;line-height:1.35}
+#lastadd[hidden]{display:none}
+#lastadd b{color:#FFCB3D;font-size:22px;white-space:nowrap}
+.line.hit{border:2px solid var(--gold);background:#FFF8E1}
+.cbinfo b.pcs{font-size:15px;color:var(--ink)}
