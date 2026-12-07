@@ -5,7 +5,7 @@
    Setelah masa coba habis hanya penjualan baru yang terkunci; data tetap bisa dilihat, diunduh, dicadangkan.
    Status disimpan di database dan localStorage, tidak ikut file cadangan, tidak ikut "Hapus semua data". */
 const TRIAL_DAYS = 14;
-const SELLER_WA = ''; // nomor WhatsApp penjual (boleh kosong: pembeli memilih kontaknya sendiri)
+const SELLER_WA = '085835171455'; // nomor WhatsApp penjual (boleh kosong: pembeli memilih kontaknya sendiri)
 const LIC_PUB = { kty: 'EC', crv: 'P-256', x: 'pOC-0v7KkdOr6aQPISg37x_yceuKd_8KcHmgb5aXKzs', y: 'mtSanlYgqy1zBqOKuVpU_ItlMxrZU9l5VvwKHQh_bUk' };
 const LIC_KEYS = ['licDev', 'licStart', 'licCode', 'licSeen'];
 const LIC = { dev: '', start: 0, code: '', seen: 0, ok: false };

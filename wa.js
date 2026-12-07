@@ -9,7 +9,7 @@ function waDialog(title, text, phone) {
     <div class="btnrow" style="margin-top:8px"><button class="btn ghost" id="cp">Salin teks</button><button class="btn ghost" id="x">Tutup</button></div>`, {
     onMount: (m, close) => {
       const t = $('#t', m); t.value = text;
-      const hint = () => { $('#h', m).textContent = t.value.length > 3000 ? 'Pesan sangat panjang. Kalau WhatsApp gagal terbuka, pakai "Salin teks" lalu tempel, atau pilih lebih sedikit barang.' : 'Kirimnya tetap Ibu yang menekan di WhatsApp.'; };
+      const hint = () => { $('#h', m).textContent = t.value.length > 3000 ? 'Pesan sangat panjang. Kalau WhatsApp gagal terbuka, pakai "Salin teks" lalu tempel, atau pilih lebih sedikit barang.' : 'Pesan baru terkirim setelah Anda menekan Kirim di WhatsApp.'; };
       t.oninput = hint; hint();
       $('#x', m).onclick = close;
       $('#go', m).onclick = () => { const p = $('#p', m).value.trim(); window.open('https://wa.me/' + (p ? waNumber(p) : '') + '?text=' + encodeURIComponent(t.value), '_blank'); };
