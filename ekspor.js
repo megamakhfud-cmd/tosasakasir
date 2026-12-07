@@ -171,7 +171,7 @@ function buildWorkbook(from, to) {
     [H('Tanggal'), H('Tunai jual'), H('Bayar kasbon'), H('Kasbon baru'), H('QRIS masuk')],
     ...kr.days.map(d => [d.d, N(d.tunai), N(d.bayar), N(d.kasbon + d.manual), N(d.qris)]),
   ] });
-  sh.splice(1, 0, ...profitSheets(from, to));
+  sh.splice(1, 0, ...profitSheets(from, to), lossSheet(from, to));
   // Pembelian dan hutang supplier
   const pl = purchasesIn(from, to).slice().sort((a, b) => a.ts - b.ts);
   sh.push({ name: 'Pembelian', freeze: 1, cols: [12, 8, 26, 12, 16, 16, 16, 14, 14, 50], rows: [

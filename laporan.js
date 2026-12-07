@@ -177,7 +177,7 @@ function viewLaporan() {
     <div class="grid2"><div><label>Urutkan barang terlaris menurut</label><select id="ls"><option value="qty" ${LP.sort === 'qty' ? 'selected' : ''}>Jumlah terjual</option><option value="omz" ${LP.sort === 'omz' ? 'selected' : ''}>Omzet</option><option value="laba" ${LP.sort === 'laba' ? 'selected' : ''}>Untung</option></select></div>
       <div><label>Nama toko di kop laporan</label><input id="ln" value="${esc(S.meta.storeName || '')}" placeholder="mis. Dinar Mart"></div></div>
     <div class="row" style="margin:12px 0"><button class="btn pri" id="prn">🖨️ Cetak / PDF</button><button class="btn ghost" id="xls">📊 Unduh Excel</button><button class="btn ghost" id="trn">📈 Lihat Tren</button></div>
-    <button class="btn ghost full" id="plh" style="margin-bottom:8px">📋 Daftar produk & lembar stok opname (pilih barang)</button>
+    <button class="btn ghost full" id="plh" style="margin-bottom:8px">📋 Daftar produk, opname & harga ke WhatsApp</button>
     <button class="btn ghost full" id="taxset" style="margin-bottom:12px">⚙️ Atur pajak & zakat</button></div>
     <div id="rpt">${reportHTML(buildReport(from, to))}</div>`;
   $$('[data-m]').forEach(b => b.onclick = () => { LP.mode = b.dataset.m; if (LP.mode === 'atur' && !LP.from) { LP.from = from; LP.to = to; } viewLaporan(); });

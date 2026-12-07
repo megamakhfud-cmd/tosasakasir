@@ -72,6 +72,8 @@ function viewPilih() {
       <div class="sec">Daftar produk (harga & stok)</div>
       <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="plm" ${PL.modal ? 'checked' : ''} style="width:24px;min-height:24px"> Sertakan harga beli</label>
       <div class="row" style="margin-top:8px"><button class="btn pri" data-pl="p-print">🖨️ Cetak</button><button class="btn ghost" data-pl="p-xls">📊 Excel</button></div>
+      <div class="sec">Daftar harga ke WhatsApp</div>
+      <button class="btn ghost full" data-pl="wa">💬 Susun pesan daftar harga</button>
       <div class="sec">Lembar stok opname</div>
       <div class="row"><button class="btn pri" data-pl="o-print">🖨️ Cetak</button><button class="btn ghost" data-pl="o-xls">📊 Excel</button></div>
       <p class="muted" style="margin:6px 0 0">Isi kolom "Stok fisik" saat menghitung di rak. Untuk mengubah stok di aplikasi, masukkan hasilnya di menu <b>Stok Opname</b>.</p></div></div>
@@ -94,6 +96,7 @@ function viewPilih() {
   $('#plm').onchange = e => { PL.modal = e.target.checked; };
   const run = {
     'p-print': () => plPrint('produk'), 'o-print': () => plPrint('opname'),
+    wa: () => waDialog('Daftar harga', priceListText(plPicked())),
     'p-xls': () => { downloadBlob(xlsxBlob([plSheetProduk(plPicked(), PL.modal)]), plFile('daftar-produk')); toast('File Excel diunduh.', 3500); },
     'o-xls': () => { downloadBlob(xlsxBlob([plSheetOpname(plPicked())]), plFile('stok-opname')); toast('File Excel diunduh.', 3500); },
   };

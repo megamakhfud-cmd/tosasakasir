@@ -102,7 +102,7 @@ function opFinishDialog() {
       };
       $('#ap', m).onclick = async () => {
         try {
-          const ts = Date.now(); const evs = sel.map(r => ({ id: uid(), ts, itemId: r.it.id, q: r.d, exp: null, kind: 'ADJ', unit: r.it.uS, uq: Math.abs(r.d), src: 'opname', ref: o.id }));
+          const ts = Date.now(); const evs = sel.map(r => ({ id: uid(), ts, itemId: r.it.id, q: r.d, exp: null, kind: 'ADJ', unit: r.it.uS, uq: Math.abs(r.d), cost: r.it.buy || 0, src: 'opname', ref: o.id }));
           if (evs.length) await addEvents(evs);
           await commit([{ s: 'meta', put: { key: 'opname', value: null } }, { s: 'meta', put: { key: 'opnameLast', value: { at: ts, checked: rows.length, kurang: sel.filter(r => r.d < 0).length, lebih: sel.filter(r => r.d > 0).length, nilaiKurang: Math.round(nilaiK), nilaiLebih: Math.round(nilaiL) } } }]);
           S.meta.opname = null; S.meta.opnameLast = { at: ts, checked: rows.length, kurang: sel.filter(r => r.d < 0).length, lebih: sel.filter(r => r.d > 0).length, nilaiKurang: Math.round(nilaiK), nilaiLebih: Math.round(nilaiL) };

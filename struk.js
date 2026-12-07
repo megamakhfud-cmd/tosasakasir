@@ -58,9 +58,10 @@ function strukDialog(s, justPaid) {
   const cr = s.credit || s.qris; const kembali = !cr && s.cash > s.total ? s.cash - s.total : 0;
   modal(`<h3>${justPaid ? '✅ Tersimpan' : 'Struk'}${kembali ? ' · kembalian ' + rp(kembali) : ''}</h3>
     <div class="strukbox">${strukHTML(s)}</div>
-    <div class="btnrow noprint" style="margin-top:10px"><button class="btn ghost" id="x">${justPaid ? 'Transaksi baru' : 'Tutup'}</button><button class="btn pri" id="p">🖨️ Cetak struk</button></div>`, {
+    <div class="btnrow noprint" style="margin-top:10px"><button class="btn ghost" id="x">${justPaid ? 'Transaksi baru' : 'Tutup'}</button><button class="btn ghost" id="wa">💬 WhatsApp</button><button class="btn pri" id="p">🖨️ Cetak</button></div>`, {
     onMount: (m, close) => {
       $('#x', m).onclick = close;
+      $('#wa', m).onclick = () => { const c = s.credit && S.cust.get(s.credit.custId); waDialog('Kirim struk', strukText(s), c ? c.phone : ''); };
       $('#p', m).onclick = () => {
         document.body.classList.add('pstruk');
         const back = () => { document.body.classList.remove('pstruk'); window.removeEventListener('afterprint', back); };

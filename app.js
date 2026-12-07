@@ -86,7 +86,7 @@ function render() {
   $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB));
   $('#gear').classList.toggle('on', TAB === 'lainnya');
   $('#back').hidden = TAB === 'beranda';
-  ({ beranda: viewBeranda, jual: viewJual, masuk: viewMasuk, stok: viewStok, barang: viewBarang, lainnya: viewLainnya, laporan: viewLaporan, tren: viewTren, opname: viewOpname, kasbon: viewKasbon, retur: viewRetur, hutang: viewHutang, pilih: viewPilih, biaya: viewBiaya })[TAB]();
+  ({ beranda: viewBeranda, jual: viewJual, masuk: viewMasuk, stok: viewStok, barang: viewBarang, lainnya: viewLainnya, laporan: viewLaporan, tren: viewTren, opname: viewOpname, kasbon: viewKasbon, retur: viewRetur, hutang: viewHutang, pilih: viewPilih, biaya: viewBiaya, rugi: viewRugi })[TAB]();
   updateChip();
 }
 function updateChip() {
@@ -176,6 +176,7 @@ function viewBeranda() {
       <button class="tl" data-go="retur"><span>↩️</span>Return Barang</button>
       <button class="tl" data-go="hutang"><span>🔔</span>Hutang Supplier${hutangTotal() > 0 ? ' <small>' + rp(hutangTotal()) + '</small>' : ''}</button>
       <button class="tl" data-go="biaya"><span>💸</span>Pengeluaran</button>
+      <button class="tl" data-go="rugi"><span>🗑️</span>Rusak & Hilang</button>
       <button class="tl" data-go="opname"><span>🧮</span>Stok Opname${S.meta.opname ? ' <small>(berjalan)</small>' : ''}</button>
     </div>
     ${S.items.size === 0 ? `<div class="card"><b>Mulai di sini</b><p class="muted">Belum ada barang. Pilih salah satu:</p>
@@ -441,7 +442,7 @@ function stokDetail(it) {
   if (!it) return;
   const st = itemState(it);
   const evs = (S.evBy.get(it.id) || []).slice().sort((a, b) => b.ts - a.ts).slice(0, 12);
-  const label = { IN: 'Masuk', SALE: 'Jual', ADJ: 'Hitung ulang', OPEN: 'Stok awal periode', RETUR: 'Return pembeli', RETURSUP: 'Return ke supplier' };
+  const label = { IN: 'Masuk', SALE: 'Jual', ADJ: 'Hitung ulang', OPEN: 'Stok awal periode', RETUR: 'Return pembeli', RETURSUP: 'Return ke supplier', LOSS: 'Rusak/hilang' };
   modal(`<h3>${esc(it.name)}</h3>
     <p class="muted">${esc(it.barcode || 'tanpa barcode')}${it.cat ? ' · ' + esc(it.cat) : ''}<br>Stok: <b style="font-size:18px;color:var(--ink)">${esc(fmtQty(it, st.qty))}</b>${it.min ? ' · minimum ' + esc(fmtQty(it, it.min)) : ''}</p>
     <div class="sec">Per kiriman (ED terdekat keluar duluan)</div>
@@ -449,12 +450,14 @@ function stokDetail(it) {
     <div class="sec">Riwayat terakhir</div>
     ${evs.length ? `<table>${evs.map(e => `<tr><td>${fmtTime(e.ts)}</td><td>${label[e.kind] || e.kind}</td><td>${e.q > 0 ? '+' : '−'}${esc(fmtQty(it, Math.abs(e.q)))}</td></tr>`).join('')}</table>` : '<p class="muted">Belum ada riwayat.</p>'}
     <div class="btnrow"><button class="btn ghost" id="edit">Ubah barang</button><button class="btn pri" id="count">Hitung ulang stok</button></div>
+    <button class="btn ghost full" id="loss" style="margin-top:8px">🗑️ Rusak / hilang / kedaluwarsa</button>
     <div class="btnrow"><button class="btn ghost" id="in">Tambah ke pembelian</button><button class="btn ghost" id="x">Tutup</button></div>`, {
     onMount: (m, close) => {
       $('#x', m).onclick = close;
       $('#edit', m).onclick = () => { close(); openItemForm(it, null, () => render()); };
       $('#in', m).onclick = () => { close(); beliAdd(it, 'S'); go('masuk'); };
       $('#count', m).onclick = () => { close(); countDialog(it); };
+      $('#loss', m).onclick = () => { close(); lossForm(it); };
     },
   });
 }
@@ -472,7 +475,7 @@ function countDialog(it) {
       $('#ok', m).onclick = async () => {
         const counted = calc(); const diff = counted - st.qty;
         if (!diff) { close(); toast('Sudah sama dengan stok tercatat.'); return; }
-        await addEvents([{ id: uid(), ts: Date.now(), itemId: it.id, q: diff, exp: null, kind: 'ADJ', unit: it.uS, uq: Math.abs(diff) }]);
+        await addEvents([{ id: uid(), ts: Date.now(), itemId: it.id, q: diff, exp: null, kind: 'ADJ', unit: it.uS, uq: Math.abs(diff), cost: it.buy || 0 }]);
         close(); toast('Stok diperbarui: ' + fmtQty(it, counted), 3000); render();
       };
     },
