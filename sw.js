@@ -1,5 +1,5 @@
 // Service worker: menyimpan file aplikasi di HP agar bisa dibuka tanpa internet.
-const VERSION = 'notajadi-v46';
+const VERSION = 'notajadi-v47';
 const FILES = ['./', 'index.html', 'style.css', 'db.js', 'core.js', 'laporan.js', 'tren.js', 'nota.js', 'opname.js', 'aman.js', 'qr.js', 'qris.js', 'kasbon.js', 'retur.js', 'beli.js', 'kelola.js', 'label.js', 'ekspor.js', 'pilih.js', 'struk.js', 'biaya.js', 'rugi.js', 'wa.js', 'titip.js', 'lisensi.js', 'starter.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

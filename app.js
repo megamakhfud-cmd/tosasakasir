@@ -279,6 +279,7 @@ function fillCart(c) {
         <div class="step"><button data-act="dec" aria-label="Kurang">−</button><input class="qty" type="number" inputmode="numeric" min="1" data-act="qty" value="${l.qty}" aria-label="Jumlah"><button data-act="inc" aria-label="Tambah">+</button></div>
       </div>
       ${l.u === 'S' && promoActive(it) ? `<div class="hint">🏷️ Promo: beli ${it.promoMin}+ jadi ${rp(it.promoPrice)}</div>` : ''}
+      ${(us.find(u => u.k === l.u) || us[0]).price ? '' : '<div class="hint">💾 Harga yang diketik akan disimpan untuk barang ini.</div>'}
       <div class="l3"><span class="hint ${bad ? 'bad' : ''}">${bad ? '⚠️ Stok tercatat hanya ' : 'Sisa '}${esc(fmtQty(it, st.qty))}</span><b class="sub">${rp(l.qty * l.price)}</b></div>
     </div>`;
   }).join('') : `<div class="empty">${S.items.size ? 'Belum ada barang di transaksi ini.<br>Scan barcode atau ketik nama barang di atas. Satu transaksi boleh banyak barang.' : 'Belum ada produk. Input dulu di menu <b>Produk</b>.'}</div>`;

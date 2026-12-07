@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Inti aplikasi: data, hitung stok, cadangan, impor ===== */
-const VERSION_LABEL = 'v46';
+const VERSION_LABEL = 'v47';
 const APP_NAME = 'Tosasa Kasir';
 const APP_VER = '0.1 (Tahap 1)';
 
@@ -177,6 +177,10 @@ async function saveSale(lines, cash, kasbon, qris) { // kasbon: { custId, amount
   const sale = { id, ts, lines: sl, total, cash: (kasbon || qris) ? (cash || 0) : (cash || total), void: false };
   if (qris > 0) sale.qris = Math.round(qris);
   const extra = [{ s: 'sales', put: sale }]; let led = null;
+  for (const l of lines) { // harga yang pertama kali diketik disimpan ke barang; harga yang sudah ada tidak pernah diubah
+    const it = S.items.get(l.itemId), u = unitsOf(it).find(x => x.k === l.u) || unitsOf(it)[0], harga = Math.round(l.gross ?? l.price);
+    if (!u.price && harga > 0) { it['p' + u.k] = harga; it.updatedAt = ts; extra.push({ s: 'items', put: it }); }
+  }
   if (kasbon && kasbon.amount > 0) {
     sale.credit = { custId: kasbon.custId, amount: kasbon.amount };
     led = { id: uid(), ts, custId: kasbon.custId, type: 'UTANG', amount: kasbon.amount, saleId: id, note: sl.map(l => l.name + ' ×' + l.qty).join(', ').slice(0, 120) };
