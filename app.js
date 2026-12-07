@@ -156,6 +156,7 @@ function viewBeranda() {
   const habis = sts.filter(s => s.out).length, low = sts.filter(s => s.low).length;
   const ed = sts.filter(s => s.days !== null && s.days <= 30).length;
   const alerts = [
+    !LIC.ok && licLeft() !== null && licLeft() <= 3 ? ['lisensi', 'red', '🔑', licLeft() ? 'Masa uji coba tinggal ' + licLeft() + ' hari' : 'Masa uji coba habis. Ketuk untuk mengaktifkan'] : null,
     ed ? ['exp30', 'red', '⏰', `${ed} barang kedaluwarsa ≤30 hari`] : null,
     low ? ['menipis', 'amb', '📉', `${low} barang hampir habis`] : null,
     habis ? ['habis', 'red', '🚫', `${habis} barang habis`] : null,
@@ -167,6 +168,7 @@ function viewBeranda() {
   $('#view').innerHTML = `
     <div class="hero"><span>Penjualan hari ini</span><b>${rp(omzet)}</b>
       <div class="hero2"><div><small>Transaksi</small><b>${td.length}</b></div><div><small>Untung kotor</small><b>${rp(laba)}</b></div><div><small>Jenis barang</small><b>${S.items.size.toLocaleString('id-ID')}</b></div></div></div>
+    ${!LIC.ok && licLeft() > 3 ? '<p class="muted">🔑 ' + licStatusText() + '</p>' : ''}
     <div class="tiles">
       <button class="tl main" data-go="jual"><span>🛒</span>Transaksi</button>
       <button class="tl" data-go="masuk"><span>📦</span>Pembelian</button>
@@ -192,6 +194,7 @@ function viewBeranda() {
     ${recent.length ? recent.map(s => `<div class="ir"><div><span class="n">${fmtTime(s.ts)} · ${s.lines.length} barang${s.qris ? ' · QRIS' + (s.qris < s.total ? ' ' + rp(s.qris) : '') : ''}</span><small>${esc(s.lines.map(l => l.name).join(', ').slice(0, 70))}</small></div><div class="r"><b>${rp(s.total)}</b></div></div>`).join('') : '<div class="empty">Belum ada penjualan.</div>'}`;
   $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   $$('[data-alert]').forEach(b => b.onclick = () => {
+    if (b.dataset.alert === 'lisensi') { licDialog(); return; }
     if (b.dataset.alert === 'tutup') { go('lainnya'); return; }
     if (b.dataset.alert === 'kasbon') { go('kasbon'); return; }
     if (b.dataset.alert === 'hutang') { go('hutang'); return; }
@@ -219,11 +222,13 @@ function addToCart(it, k = 'S') {
 }
 function viewJual() {
   $('#view').innerHTML = `<h2>Transaksi</h2>
+    ${licExpired() ? '<button class="alrt red" id="licw"><span>🔑</span><b>Masa uji coba habis. Ketuk untuk mengaktifkan</b><i>›</i></button>' : ''}
     <div class="searchrow"><input id="q" type="search" placeholder="Scan barcode atau ketik nama barang" autocomplete="off" enterkeyhint="search"><button class="btn sq" id="scan" aria-label="Scan kamera">📷</button></div>
     <div id="sugg"></div>
     <div id="lastadd" role="status" hidden></div>
     <div id="cartlist"></div>
     <div id="cartbar"></div>`;
+  const lw = $('#licw'); if (lw) lw.onclick = licDialog;
   bindSearch($('#view'), {
     onPick: it => addToCart(it, 'S'),
     onScan: hit => addToCart(hit.it, hit.u),
@@ -285,6 +290,7 @@ function fillCart(c) {
 }
 function payDialog() {
   if (!S.cart.length) { toast('Keranjang masih kosong.'); return; }
+  if (licExpired()) { licDialog(); return; }
   const disc = payDisc(), total = cartTotal() - disc; let cash = '';
   const over = S.cart.some(l => needOf(l.itemId) > (S.stock.get(l.itemId)?.qty ?? 0));
   const quick = [...new Set([...[5000, 10000, 20000, 50000, 100000].filter(x => x >= total)])].slice(0, 4);
@@ -643,6 +649,10 @@ function viewLainnya() {
     <div class="sec">Struk pembeli</div>
     <button class="btn ghost full" id="strukset">🧾 Pengaturan struk (alamat, lebar kertas)</button>
 
+    <div class="sec">Aktivasi aplikasi</div>
+    <p class="muted">${licStatusText()}<br>Kode perangkat: <b>${esc(LIC.dev)}</b></p>
+    <button class="btn ${LIC.ok ? 'ghost' : 'pri'} full" id="lic">🔑 ${LIC.ok ? 'Lihat aktivasi' : 'Masukkan kode aktivasi'}</button>
+
     <div class="sec">Keamanan</div>
     <p class="muted">${S.meta.pin ? '🔒 PIN aktif.' : 'Belum ada PIN. Siapa pun yang memegang HP bisa membuka data toko.'}</p>
     <button class="btn ghost full" id="pin">${S.meta.pin ? '🔒 Ubah / matikan PIN' : '🔒 Pasang PIN'}</button>
@@ -670,6 +680,7 @@ function viewLainnya() {
   $('#close').onclick = tutupDialog;
   $('#bk').onclick = backupNow;
   $('#pin').onclick = pinDialog;
+  $('#lic').onclick = licDialog;
   $('#strukset').onclick = () => strukSettings(viewLainnya);
   $$('[data-struk]').forEach(b => b.onclick = () => { const s = S.sales.find(x => x.id === b.dataset.struk); if (s) strukDialog(s); });
   $('#qs').onclick = () => qrisSetupDialog(viewLainnya);
@@ -712,7 +723,7 @@ async function showInfo() {
 /* ======================= MULAI ======================= */
 async function boot() {
   $('#brand').setAttribute('aria-label', APP_NAME);
-  try { await openDB(); await loadAll(); }
+  try { await openDB(); await loadAll(); await licInit(); }
   catch (e) { $('#view').innerHTML = '<div class="empty">Penyimpanan di HP ini tidak bisa dibuka.<br>Coba tutup mode penyamaran / private, lalu buka lagi.<br><small>' + esc(e.message || e) + '</small></div>'; return; }
   $$('#nav button').forEach(b => b.onclick = () => go(b.dataset.tab));
   $('#gear').onclick = () => go('lainnya');

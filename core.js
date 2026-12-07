@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Inti aplikasi: data, hitung stok, cadangan, impor ===== */
-const VERSION_LABEL = 'v43';
+const VERSION_LABEL = 'v44';
 const APP_NAME = 'Tosasa Kasir';
 const APP_VER = '0.1 (Tahap 1)';
 
@@ -167,6 +167,7 @@ async function addEvents(evs, extraOps = []) {
   touched.forEach(recomputeItem);
 }
 async function saveSale(lines, cash, kasbon, qris) { // kasbon: { custId, amount } = bagian yang belum dibayar
+  if (licExpired()) throw new Error('Masa uji coba sudah habis. Aktifkan di menu Pengaturan (ikon roda gigi).');
   const ts = Date.now(); const id = uid();
   const sl = lines.map(l => {
     const it = S.items.get(l.itemId); const u = unitsOf(it).find(x => x.k === l.u) || unitsOf(it)[0];
@@ -184,6 +185,7 @@ async function saveSale(lines, cash, kasbon, qris) { // kasbon: { custId, amount
   const evs = sl.map(l => ({ id: uid(), ts, itemId: l.itemId, q: -(l.qty * l.n), exp: null, kind: 'SALE', ref: id, unit: l.unit, uq: l.qty }));
   await addEvents(evs, extra);
   S.sales.unshift(sale); if (led) S.ledger.push(led);
+  await licOnSale();
   return sale;
 }
 async function voidSale(sale) {
@@ -205,7 +207,7 @@ const EXTRA_META = ['strukAddr', 'strukPhone', 'strukFoot', 'strukW', 'strukAsk'
 async function exportBackup(opt = {}) {
   const [items, events, sales, meta, customers, ledger, returns, purchases] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta'), getAll('customers'), getAll('ledger'), getAll('returns'), getAll('purchases')]);
   const expenses = await getAll('expenses');
-  const data = { app: 'notajadi', version: 6, expenses, exportedAt: new Date().toISOString(), items, events, sales, customers, ledger, returns, purchases, meta: meta.filter(m => !['lastBackup', 'pin', 'pinMin', 'opname'].includes(m.key)) };
+  const data = { app: 'notajadi', version: 6, expenses, exportedAt: new Date().toISOString(), items, events, sales, customers, ledger, returns, purchases, meta: meta.filter(m => !['lastBackup', 'pin', 'pinMin', 'opname', ...LIC_KEYS].includes(m.key)) };
   const name = 'cadangan-tosasa-kasir-' + todayStr() + '.json';
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   let shared = false;
@@ -236,7 +238,7 @@ async function importBackup(text) {
   (d.ledger || []).forEach(x => ops.push({ s: 'ledger', put: x }));
   if (Array.isArray(d.meta)) { // cadangan versi 2 menyimpan pengaturan dan ringkasan tren
     for (const k of ['trend', 'closed', 'lastClose', 'storeName', 'opname', 'opnameLast', 'kasbonLimit', 'qris', 'qrisName', 'qrisAuto', ...EXTRA_META]) ops.push({ s: 'meta', del: k });
-    d.meta.forEach(x => ops.push({ s: 'meta', put: x }));
+    d.meta.filter(x => !LIC_KEYS.includes(x.key)).forEach(x => ops.push({ s: 'meta', put: x }));
   }
   d.items.forEach(x => ops.push({ s: 'items', put: x }));
   (d.events || []).forEach(x => ops.push({ s: 'events', put: x }));
