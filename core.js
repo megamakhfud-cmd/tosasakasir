@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Inti aplikasi: data, hitung stok, cadangan, impor ===== */
-const VERSION_LABEL = 'v45';
+const VERSION_LABEL = 'v46';
 const APP_NAME = 'Tosasa Kasir';
 const APP_VER = '0.1 (Tahap 1)';
 
@@ -103,7 +103,7 @@ function itemState(it) {
   const st = S.stock.get(it.id) || { qty: 0, batches: [] };
   const near = st.batches.find(b => b.exp);
   const days = near ? daysTo(near.exp) : null;
-  return { qty: st.qty, batches: st.batches, days, out: st.qty <= 0, low: st.qty > 0 && it.min > 0 && st.qty <= it.min };
+  return { qty: st.qty, batches: st.batches, days, out: st.qty <= 0 && !(it.starter && !(S.evBy.get(it.id) || []).length), low: st.qty > 0 && it.min > 0 && st.qty <= it.min };
 }
 
 /* ---------- Muat & indeks ---------- */
@@ -248,7 +248,7 @@ async function importBackup(text) {
 async function wipeAll() {
   await commit([{ s: 'expenses', clear: true }, ...EXTRA_META.map(k => ({ s: 'meta', del: k })),
     { s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'customers', clear: true }, { s: 'ledger', clear: true }, { s: 'returns', clear: true }, { s: 'purchases', clear: true },
-    { s: 'meta', del: 'trend' }, { s: 'meta', del: 'closed' }, { s: 'meta', del: 'lastClose' }, { s: 'meta', del: 'opname' }, { s: 'meta', del: 'opnameLast' }, { s: 'meta', del: 'pin' }, { s: 'meta', del: 'pinMin' }, { s: 'meta', del: 'kasbonLimit' }, { s: 'meta', del: 'qris' }, { s: 'meta', del: 'qrisName' }, { s: 'meta', del: 'qrisAuto' }]);
+    { s: 'meta', del: 'trend' }, { s: 'meta', del: 'closed' }, { s: 'meta', del: 'lastClose' }, { s: 'meta', del: 'opname' }, { s: 'meta', del: 'opnameLast' }, { s: 'meta', del: 'pin' }, { s: 'meta', del: 'pinMin' }, { s: 'meta', del: 'kasbonLimit' }, { s: 'meta', del: 'qris' }, { s: 'meta', del: 'qrisName' }, { s: 'meta', del: 'qrisAuto' }, { s: 'meta', del: 'seeded' }]);
   await loadAll();
 }
 

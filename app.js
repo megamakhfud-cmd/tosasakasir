@@ -109,7 +109,7 @@ function updateChip() {
 function suggHTML(list, q, withNew) {
   let h = list.map(it => {
     const u = unitsOf(it)[0];
-    return `<button class="sg" data-id="${it.id}"><span>${esc(it.name)}<small>${esc(it.barcode || 'tanpa barcode')} · ${esc(fmtQty(it, itemState(it).qty))}</small></span><b>${rp(u.price)}</b></button>`;
+    return `<button class="sg" data-id="${it.id}"><span>${esc(it.name)}<small>${esc(it.barcode || 'tanpa barcode')} · ${esc(fmtQty(it, itemState(it).qty))}</small></span><b>${u.price ? rp(u.price) : '<small>harga belum diisi</small>'}</b></button>`;
   }).join('');
   if (withNew && q) h += `<button class="sg new" data-new="1">➕ Barang baru: "${esc(q)}"</button>`;
   else if (!withNew && !list.length && q) h = `<div class="empty" style="padding:10px 4px">Belum ada produk "${esc(q)}".<br>Input dulu di menu <b>Produk</b>.</div>`;
@@ -185,8 +185,7 @@ function viewBeranda() {
       <button class="tl" data-go="opname"><span>🧮</span>Stok Opname${S.meta.opname ? ' <small>(berjalan)</small>' : ''}</button>
     </div>
     ${S.items.size === 0 ? `<div class="card"><b>Mulai di sini</b><p class="muted">Belum ada barang. Pilih salah satu:</p>
-      <button class="btn pri full" data-start="demo">Isi 30 barang contoh untuk mencoba</button>
-      <button class="btn ghost full" data-start="csv" style="margin-top:8px">Impor daftar barang dari file</button>
+      <button class="btn pri full" data-start="csv">Impor daftar barang dari file</button>
       <button class="btn ghost full" data-start="add" style="margin-top:8px">Tambah barang satu per satu</button></div>` : ''}
     <h3>Perlu perhatian</h3>
     ${alerts.length ? alerts.map(a => `<button class="alrt ${a[1]}" data-alert="${a[0]}"><span>${a[2]}</span><b>${a[3]}</b><i>›</i></button>`).join('') : (S.items.size ? '<div class="alrt ok"><span>✅</span><b>Semua stok aman</b></div>' : '<div class="muted">Belum ada data.</div>')}
@@ -201,11 +200,7 @@ function viewBeranda() {
     STOKF = b.dataset.alert; STOKQ = ''; STOKLIM = 60; go('stok');
   });
   $$('[data-start]').forEach(b => b.onclick = async () => {
-    if (b.dataset.start === 'demo') {
-      try { await seedDemo(); toast('30 barang contoh ditambahkan ✅ (' + S.items.size + ' barang tersimpan)', 4000); render(); }
-      catch (e) { modal(`<h3>⚠️ Barang contoh gagal disimpan</h3><div class="card" style="font-size:14px">${esc(e && e.message || String(e))}</div><p class="muted">Buka <b>Lainnya → 🔧 Cek penyimpanan</b>, lalu foto layarnya dan kirim ke saya.</p><button class="btn pri full" id="x">Tutup</button>`, { onMount: (m, close) => { $('#x', m).onclick = close; } }); }
-    }
-    else if (b.dataset.start === 'csv') go('lainnya');
+    if (b.dataset.start === 'csv') go('lainnya');
     else openItemForm(null, null, () => render());
   });
 }
@@ -218,7 +213,7 @@ function addToCart(it, k = 'S') {
   const us = unitsOf(it); const u = us.find(x => x.k === k) || us[0];
   const ex = S.cart.find(l => l.itemId === it.id && l.u === u.k);
   let l = ex; if (l) l.qty++; else { l = { id: uid(), itemId: it.id, u: u.k, qty: 1, price: u.price }; S.cart.push(l); }
-  reprice(l); l.at = ++CARTSEQ; beep(); renderCart();
+  reprice(l); l.at = ++CARTSEQ; beep(); renderCart(); if (!l.price) toast('Harga belum diisi. Ketik harganya di kotak harga.', 3500);
 }
 function viewJual() {
   $('#view').innerHTML = `<h2>Transaksi</h2>
@@ -291,6 +286,8 @@ function fillCart(c) {
 function payDialog() {
   if (!S.cart.length) { toast('Keranjang masih kosong.'); return; }
   if (licExpired()) { licDialog(); return; }
+  const nol = S.cart.find(l => !l.price);
+  if (nol) { toast('Harga ' + (S.items.get(nol.itemId)?.name || 'barang') + ' masih kosong. Isi dulu harganya.', 4500); return; }
   const disc = payDisc(), total = cartTotal() - disc; let cash = '';
   const over = S.cart.some(l => needOf(l.itemId) > (S.stock.get(l.itemId)?.qty ?? 0));
   const quick = [...new Set([...[5000, 10000, 20000, 50000, 100000].filter(x => x >= total)])].slice(0, 4);
@@ -662,9 +659,7 @@ function viewLainnya() {
     <button class="btn ghost full" id="tpl">⬇️ Unduh contoh file</button>
     <label>Pilih file CSV</label><input id="csv" type="file" accept=".csv,text/csv,text/plain">
 
-    <div class="sec">Data contoh</div>
-    <p class="muted">30 barang contoh dengan 3 tingkat harga dan tanggal kedaluwarsa, untuk mencoba aplikasi.</p>
-    <div class="row"><button class="btn ghost" id="demo">Isi data contoh</button><button class="btn ghost" id="undemo" ${demoCount ? '' : 'disabled'}>Hapus data contoh (${demoCount})</button></div>
+    ${demoCount ? `<div class="sec">Data contoh</div><button class="btn ghost full" id="undemo">Hapus data contoh (${demoCount})</button>` : ''}
 
     <div class="sec">Bantuan</div>
     <button class="btn ghost full" id="cekpen">🔧 Cek penyimpanan (kalau data tidak tersimpan)</button>
@@ -701,9 +696,8 @@ function viewLainnya() {
     catch (er) { toast('Gagal impor: ' + er.message, 6000); }
     e.target.value = '';
   };
-  $('#demo').onclick = async () => { try { const n = await seedDemo(); toast(n + ' barang contoh ditambahkan ✅', 3500); viewLainnya(); } catch (e) { toast('Gagal menyimpan: ' + (e && e.message || e), 8000); } };
   $('#cekpen').onclick = cekPenyimpanan;
-  $('#undemo').onclick = async () => { if (await ask('Hapus semua barang contoh?', 'Hapus', true)) { const n = await removeDemo(); toast(n + ' barang contoh dihapus.'); viewLainnya(); } };
+  const ud = $('#undemo'); if (ud) ud.onclick = async () => { if (await ask('Hapus semua barang contoh?', 'Hapus', true)) { const n = await removeDemo(); toast(n + ' barang contoh dihapus.'); viewLainnya(); } };
   $('#wipe').onclick = async () => {
     if (!(await ask('Hapus SEMUA barang, stok, dan penjualan di HP ini? Pastikan sudah punya cadangan.', 'Hapus semua', true))) return;
     if (!(await ask('Yakin? Ini tidak bisa dibatalkan.', 'Ya, hapus semua', true))) return;
@@ -723,7 +717,7 @@ async function showInfo() {
 /* ======================= MULAI ======================= */
 async function boot() {
   $('#brand').setAttribute('aria-label', APP_NAME);
-  try { await openDB(); await loadAll(); await licInit(); }
+  try { await openDB(); await loadAll(); await licInit(); await seedStarter(); }
   catch (e) { $('#view').innerHTML = '<div class="empty">Penyimpanan di HP ini tidak bisa dibuka.<br>Coba tutup mode penyamaran / private, lalu buka lagi.<br><small>' + esc(e.message || e) + '</small></div>'; return; }
   $$('#nav button').forEach(b => b.onclick = () => go(b.dataset.tab));
   $('#gear').onclick = () => go('lainnya');
