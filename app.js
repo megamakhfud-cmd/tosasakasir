@@ -86,7 +86,7 @@ function render() {
   $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB));
   $('#gear').classList.toggle('on', TAB === 'lainnya');
   $('#back').hidden = TAB === 'beranda';
-  ({ beranda: viewBeranda, jual: viewJual, masuk: viewMasuk, stok: viewStok, barang: viewBarang, lainnya: viewLainnya, laporan: viewLaporan, tren: viewTren, opname: viewOpname, kasbon: viewKasbon, retur: viewRetur, hutang: viewHutang, pilih: viewPilih, biaya: viewBiaya, rugi: viewRugi })[TAB]();
+  ({ beranda: viewBeranda, jual: viewJual, masuk: viewMasuk, stok: viewStok, barang: viewBarang, lainnya: viewLainnya, laporan: viewLaporan, tren: viewTren, opname: viewOpname, kasbon: viewKasbon, retur: viewRetur, hutang: viewHutang, pilih: viewPilih, biaya: viewBiaya, rugi: viewRugi, titip: viewTitip })[TAB]();
   updateChip();
 }
 function updateChip() {
@@ -177,6 +177,7 @@ function viewBeranda() {
       <button class="tl" data-go="hutang"><span>🔔</span>Hutang Supplier${hutangTotal() > 0 ? ' <small>' + rp(hutangTotal()) + '</small>' : ''}</button>
       <button class="tl" data-go="biaya"><span>💸</span>Pengeluaran</button>
       <button class="tl" data-go="rugi"><span>🗑️</span>Rusak & Hilang</button>
+      <button class="tl" data-go="titip"><span>🤝</span>Titipan${consOwedTotal() > 0 ? ' <small>' + rp(consOwedTotal()) + '</small>' : ''}</button>
       <button class="tl" data-go="opname"><span>🧮</span>Stok Opname${S.meta.opname ? ' <small>(berjalan)</small>' : ''}</button>
     </div>
     ${S.items.size === 0 ? `<div class="card"><b>Mulai di sini</b><p class="muted">Belum ada barang. Pilih salah satu:</p>
@@ -329,6 +330,7 @@ function payDialog() {
 let BELI = [];
 const beliTotal = () => BELI.reduce((s, l) => s + l.qty * l.cost, 0);
 function beliAdd(it, k = 'S') {
+  if (it.consignor) { toast('Ini barang titipan. Terima jumlahnya lewat menu Titipan (tidak dibayar di muka).', 5000); return; }
   const us = unitsOf(it); const u = us.find(x => x.k === k) || us[0];
   const ex = BELI.find(l => l.itemId === it.id && l.u === u.k && !l.exp);
   if (ex) ex.qty++; else BELI.push({ id: uid(), itemId: it.id, u: u.k, qty: 1, cost: it.buy ? Math.round(it.buy * u.n) : 0, exp: '' });
@@ -442,7 +444,7 @@ function stokDetail(it) {
   if (!it) return;
   const st = itemState(it);
   const evs = (S.evBy.get(it.id) || []).slice().sort((a, b) => b.ts - a.ts).slice(0, 12);
-  const label = { IN: 'Masuk', SALE: 'Jual', ADJ: 'Hitung ulang', OPEN: 'Stok awal periode', RETUR: 'Return pembeli', RETURSUP: 'Return ke supplier', LOSS: 'Rusak/hilang' };
+  const label = { IN: 'Masuk', SALE: 'Jual', ADJ: 'Hitung ulang', OPEN: 'Stok awal periode', RETUR: 'Return pembeli', RETURSUP: 'Return ke supplier', LOSS: 'Rusak/hilang', CONSRET: 'Kembali ke penitip' };
   modal(`<h3>${esc(it.name)}</h3>
     <p class="muted">${esc(it.barcode || 'tanpa barcode')}${it.cat ? ' · ' + esc(it.cat) : ''}<br>Stok: <b style="font-size:18px;color:var(--ink)">${esc(fmtQty(it, st.qty))}</b>${it.min ? ' · minimum ' + esc(fmtQty(it, it.min)) : ''}</p>
     <div class="sec">Per kiriman (ED terdekat keluar duluan)</div>
@@ -533,6 +535,10 @@ function openItemForm(it, pre, onDone) {
       <div class="grid3"><div><label>Nama</label><input id="f_uB" value="${esc(d.uB)}"></div><div><label>Isi (ecer)</label><input id="f_bq" type="number" inputmode="numeric" min="0" value="${val(d.bigQty)}"></div><div><label>Harga jual dus</label><input id="f_pB" type="number" inputmode="numeric" min="0" value="${val(d.pB)}" placeholder="otomatis"></div></div>
       <label>Barcode dus (kalau ada)</label><div class="searchrow"><input id="f_bcB" inputmode="numeric" value="${esc(d.bcB)}"><button class="btn sq" data-scan="f_bcB" type="button">📷</button></div></div>
     <p class="muted" id="f_hint"></p>
+    <div class="sec">Barang titipan (kosongkan kalau milik sendiri)</div>
+    <div class="card"><label>Nama penitip</label><input id="f_cons" value="${esc(d.consignor || '')}" list="conslist" autocomplete="off"><datalist id="conslist">${consNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+      <label>Cara bagi hasil</label><select id="f_cmode"><option value="TETAP">Setoran tetap (pakai "Harga beli per ecer" di atas)</option><option value="PERSEN" ${d.consMode === 'PERSEN' ? 'selected' : ''}>Persen dari harga jual</option></select>
+      <label>Bagian toko (%), untuk cara persen</label><input id="f_cshare" type="number" inputmode="numeric" min="0" max="99" value="${val(d.consShare)}"></div>
     <div class="sec">Promo (boleh kosong)</div>
     <div class="card"><div class="grid2"><div><label>Minimal beli (ecer)</label><input id="f_pmin" type="number" inputmode="numeric" min="0" value="${val(d.promoMin)}"></div><div><label>Harga promo per ecer</label><input id="f_pprice" type="number" inputmode="numeric" min="0" value="${val(d.promoPrice)}"></div></div>
       <label>Berlaku sampai (kosong = seterusnya)</label><input id="f_pend" type="date" value="${esc(d.promoEnd || '')}">
@@ -570,6 +576,12 @@ function openItemForm(it, pre, onDone) {
           buy: num(g('f_buy').value), pS: num(g('f_pS').value), pM: num(g('f_pM').value), pB: num(g('f_pB').value),
           min: Math.round(num(g('f_min').value)),
           promoMin: Math.round(num(g('f_pmin').value)), promoPrice: num(g('f_pprice').value), promoEnd: g('f_pend').value };
+        o.consignor = g('f_cons').value.trim(); o.consMode = g('f_cmode').value; o.consShare = num(g('f_cshare').value);
+        if (o.consignor && o.consMode === 'PERSEN') {
+          if (!(o.consShare > 0 && o.consShare < 100)) { toast('Isi bagian toko antara 1 sampai 99 persen.', 4500); return; }
+          o.buy = Math.round(o.pS * (100 - o.consShare) / 100); // perkiraan hak penitip per ecer
+        }
+        if (o.consignor && o.consMode === 'TETAP' && !o.buy) { toast('Isi "Harga beli per ecer" sebagai setoran ke penitip.', 5000); return; }
         if (o.promoPrice && !o.promoMin) o.promoMin = 1;
         if (o.promoPrice && o.pS && o.promoPrice >= o.pS) { toast('Harga promo harus lebih murah dari harga ecer.', 4500); return; }
         let autoCode = false; if (isNew && !o.barcode) { o.barcode = nextInternalCode(); autoCode = true; } // barang tanpa barcode: buatkan kode sendiri

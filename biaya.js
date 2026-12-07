@@ -26,8 +26,8 @@ function pphFor(from, to) {
   return Math.round(tax);
 }
 function zakatDagang() { // harta dagang saat ini
-  let stok = 0; for (const it of S.items.values()) stok += Math.max(0, (S.stock.get(it.id) || { qty: 0 }).qty) * (it.buy || 0);
-  const piutang = Math.max(0, totalPiutang()), kas = S.meta.zakatCash || 0, utang = hutangTotal(), nisab = S.meta.zakatNisab || 0;
+  let stok = 0; for (const it of S.items.values()) if (!it.consignor) stok += Math.max(0, (S.stock.get(it.id) || { qty: 0 }).qty) * (it.buy || 0);
+  const piutang = Math.max(0, totalPiutang()), kas = S.meta.zakatCash || 0, utang = hutangTotal() + consOwedTotal(), nisab = S.meta.zakatNisab || 0;
   const harta = Math.round(stok) + piutang + kas - utang;
   return { stok: Math.round(stok), piutang, kas, utang, harta, nisab, zakat: nisab > 0 && harta >= nisab ? Math.round(harta * ZAKAT_RATE) : 0 };
 }
@@ -58,7 +58,7 @@ function profitHTML(p) {
   return `<h3>Untung Bersih, Pajak & Zakat</h3>
   <div class="tw"><table class="rt"><tbody>${profitRows(p).map(([a, v, b]) => `<tr><td>${b ? '<b>' + esc(a) + '</b>' : esc(a)}</td><td class="n">${b ? '<b>' + rp(v) + '</b>' : rp(v)}</td></tr>`).join('')}</tbody></table></div>
   ${d ? `<h4 style="margin:10px 0 4px">Zakat perdagangan (dihitung dari harta dagang saat ini)</h4><div class="tw"><table class="rt"><tbody>
-    <tr><td>Nilai stok (harga beli)</td><td class="n">${rp(d.stok)}</td></tr><tr><td>+ Piutang kasbon</td><td class="n">${rp(d.piutang)}</td></tr><tr><td>+ Uang kas & tabungan usaha</td><td class="n">${rp(d.kas)}</td></tr><tr><td>− Hutang supplier</td><td class="n">${rp(d.utang)}</td></tr>
+    <tr><td>Nilai stok (harga beli)</td><td class="n">${rp(d.stok)}</td></tr><tr><td>+ Piutang kasbon</td><td class="n">${rp(d.piutang)}</td></tr><tr><td>+ Uang kas & tabungan usaha</td><td class="n">${rp(d.kas)}</td></tr><tr><td>− Hutang supplier & titipan belum disetor</td><td class="n">${rp(d.utang)}</td></tr>
     <tr><td><b>Harta dagang</b></td><td class="n"><b>${rp(d.harta)}</b></td></tr><tr><td>Nisab yang diisi</td><td class="n">${d.nisab ? rp(d.nisab) : 'belum diisi'}</td></tr>
     <tr><td><b>Zakat 2,5% (bila sudah satu tahun)</b></td><td class="n"><b>${!d.nisab ? 'isi nisab dulu' : d.zakat ? rp(d.zakat) : 'belum sampai nisab'}</b></td></tr></tbody></table></div>` : ''}
   <p class="muted">Angka pajak dan zakat hanya perkiraan untuk persiapan; pastikan ke kantor pajak dan amil zakat. </p>

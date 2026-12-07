@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Inti aplikasi: data, hitung stok, cadangan, impor ===== */
-const VERSION_LABEL = 'v41';
+const VERSION_LABEL = 'v42';
 const APP_NAME = 'Tosasa Kasir';
 const APP_VER = '0.1 (Tahap 1)';
 
@@ -170,7 +170,7 @@ async function saveSale(lines, cash, kasbon, qris) { // kasbon: { custId, amount
   const ts = Date.now(); const id = uid();
   const sl = lines.map(l => {
     const it = S.items.get(l.itemId); const u = unitsOf(it).find(x => x.k === l.u) || unitsOf(it)[0];
-    return { itemId: it.id, name: it.name, unit: u.name, n: u.n, qty: l.qty, price: l.price, gross: l.gross ?? l.price, list: l.list ?? l.price, cost: (it.buy || 0) * u.n };
+    return { itemId: it.id, name: it.name, unit: u.name, n: u.n, qty: l.qty, price: l.price, gross: l.gross ?? l.price, list: l.list ?? l.price, cost: consCost(it, u.n, l.price), ...(it.consignor ? { cons: it.consignor } : {}) };
   });
   const total = Math.round(sl.reduce((s, l) => s + l.qty * l.price, 0));
   const sale = { id, ts, lines: sl, total, cash: (kasbon || qris) ? (cash || 0) : (cash || total), void: false };
@@ -201,7 +201,7 @@ async function voidSale(sale) {
 const salesToday = () => { const t0 = new Date(todayStr() + 'T00:00:00').getTime(); return S.sales.filter(s => !s.void && s.ts >= t0); };
 
 /* ---------- Cadangan ---------- */
-const EXTRA_META = ['strukAddr', 'strukPhone', 'strukFoot', 'strukW', 'strukAsk', 'taxMode', 'zakatMode', 'zakatCash', 'zakatNisab', 'expCats'];
+const EXTRA_META = ['strukAddr', 'strukPhone', 'strukFoot', 'strukW', 'strukAsk', 'taxMode', 'zakatMode', 'zakatCash', 'zakatNisab', 'expCats', 'consPay', 'consCarry'];
 async function exportBackup(opt = {}) {
   const [items, events, sales, meta, customers, ledger, returns, purchases] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta'), getAll('customers'), getAll('ledger'), getAll('returns'), getAll('purchases')]);
   const expenses = await getAll('expenses');

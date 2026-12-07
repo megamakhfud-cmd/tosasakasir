@@ -70,7 +70,7 @@ function buildReport(from, to) {
   // stok habis & mengendap
   const sold = new Set(m.keys()); const habis = []; const idle = []; let nilai = 0;
   for (const it of S.items.values()) {
-    const q = (S.stock.get(it.id) || { qty: 0 }).qty; nilai += Math.max(0, q) * (it.buy || 0);
+    const q = (S.stock.get(it.id) || { qty: 0 }).qty; if (!it.consignor) nilai += Math.max(0, q) * (it.buy || 0);
     if (q <= 0) habis.push(it); else if (!sold.has(it.id)) idle.push({ it, qty: q, val: q * (it.buy || 0) });
   }
   idle.sort((a, b) => b.val - a.val);
@@ -81,7 +81,7 @@ function buildReport(from, to) {
 const delta = (a, b) => (b > 0 ? ((a >= b ? '▲ ' : '▼ ') + Math.abs(Math.round((a - b) / b * 100)) + '% dari periode sebelumnya') : 'periode sebelumnya belum ada data');
 
 function kasHTML(k) {
-  const ada = k.omzet || k.biaya.total || k.beli.keluar || k.beli.transfer || k.beli.hutangAkhir || k.totalQris || k.supUang || k.returTunai || k.bayar || k.manual || k.akhir || k.awal;
+  const ada = k.omzet || k.titip.total || k.biaya.total || k.beli.keluar || k.beli.transfer || k.beli.hutangAkhir || k.totalQris || k.supUang || k.returTunai || k.bayar || k.manual || k.akhir || k.awal;
   if (!ada) return `<h3>Uang Tunai & Kasbon</h3><p class="muted">Belum ada data pada periode ini.</p>`;
   const lim = kasbonLimit();
   return `<h3>Uang Tunai & Kasbon</h3>
@@ -96,7 +96,8 @@ function kasHTML(k) {
     <tr><td><b>Total uang tunai masuk (di laci)</b></td><td class="n"><b>${rp(k.uangMasuk)}</b></td></tr>
     ${k.beli.keluar ? `<tr><td>− Bayar pembelian ke supplier (tunai${k.beli.lunas ? ': langsung/DP ' + rp(k.beli.tunai) + ' + cicilan/pelunasan ' + rp(k.beli.lunas) : ''})</td><td class="n">${rp(k.beli.keluar)}</td></tr>` : ''}
     ${k.biaya.tunai ? `<tr><td>− Pengeluaran warung (tunai)</td><td class="n">${rp(k.biaya.tunai)}</td></tr>` : ''}
-    ${k.beli.keluar || k.biaya.tunai ? `<tr><td><b>Sisa uang tunai setelah dikurangi pembayaran</b></td><td class="n"><b>${rp(k.sisaTunai)}</b></td></tr>` : ''}
+    ${k.titip.tunai ? `<tr><td>− Setoran barang titipan (tunai)</td><td class="n">${rp(k.titip.tunai)}</td></tr>` : ''}
+    ${k.beli.keluar || k.biaya.tunai || k.titip.tunai ? `<tr><td><b>Sisa uang tunai setelah dikurangi pembayaran</b></td><td class="n"><b>${rp(k.sisaTunai)}</b></td></tr>` : ''}
     ${k.beli.transfer ? `<tr><td>Dibayar ke supplier lewat transfer/QRIS <small class="muted">(tidak mengurangi uang tunai di laci)</small></td><td class="n">${rp(k.beli.transfer)}</td></tr>` : ''}
     ${k.beli.hutangAkhir ? `<tr><td>Hutang supplier belum dibayar (akhir periode)</td><td class="n">${rp(k.beli.hutangAkhir)}</td></tr>` : ''}
     ${k.totalQris ? `<tr><td><b>Uang masuk lewat QRIS (ke rekening)</b><br><small class="muted">penjualan ${rp(k.qris)}${k.bayarQris ? ' + bayar kasbon ' + rp(k.bayarQris) : ''} · cocokkan dengan mutasi di aplikasi bank / dompet digital</small></td><td class="n"><b>${rp(k.totalQris)}</b></td></tr>` : ''}

@@ -9,7 +9,7 @@ const RT = { tab: 'CUST' };
 const retLabel = { TUNAI: 'uang tunai dikembalikan', KASBON: 'potong kasbon', TRANSFER: 'dikembalikan lewat QRIS / transfer', UANG: 'uang kembali dari supplier', TUKAR: 'ditukar barang', POTONG: 'potong tagihan supplier' };
 
 async function saveRetur(r, custLedger) {
-  const it = S.items.get(r.itemId); const base = r.qty * r.n;
+  const it = S.items.get(r.itemId); const base = r.qty * r.n; if (it.consignor) r.cons = it.consignor;
   const ops = [{ s: 'returns', put: r }]; const evs = []; let led = null;
   if (r.type === 'CUST' && r.cond === 'BAIK') evs.push({ id: uid(), ts: r.ts, itemId: it.id, q: base, exp: r.exp || null, kind: 'RETUR', ref: r.id, unit: r.unit, uq: r.qty, cost: it.buy || 0 });
   if (r.type === 'SUP') evs.push({ id: uid(), ts: r.ts, itemId: it.id, q: -base, exp: null, kind: 'RETURSUP', ref: r.id, unit: r.unit, uq: r.qty });

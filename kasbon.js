@@ -227,6 +227,6 @@ function kasReport(from, to) {
   const days = [...day.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => ({ d: k, ...v }));
   const bk = beliKas(from, to); const uangMasuk = tunai + (bayar - returKasbon - bayarQris) - returTunai + supUang;
   return { from, to, omzet, tunai, kasbon, trxKasbon, manual, bayar, nBayar, returKasbon, returTunai, supUang, qris, bayarQris, totalQris: qris + bayarQris, uangMasuk, awal, akhir, owing, days,
-    beli: bk, biaya: expTotals(from, to), sisaTunai: uangMasuk - bk.keluar - expTotals(from, to).tunai,
+    beli: bk, biaya: expTotals(from, to), titip: consPaidIn(from, to), sisaTunai: uangMasuk - bk.keluar - expTotals(from, to).tunai - consPaidIn(from, to).tunai,
     cocok: awal + kasbon + manual - bayar === akhir };
 }
