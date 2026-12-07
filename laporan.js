@@ -81,7 +81,7 @@ function buildReport(from, to) {
 const delta = (a, b) => (b > 0 ? ((a >= b ? '▲ ' : '▼ ') + Math.abs(Math.round((a - b) / b * 100)) + '% dari periode sebelumnya') : 'periode sebelumnya belum ada data');
 
 function kasHTML(k) {
-  const ada = k.omzet || k.beli.keluar || k.beli.transfer || k.beli.hutangAkhir || k.totalQris || k.supUang || k.returTunai || k.bayar || k.manual || k.akhir || k.awal;
+  const ada = k.omzet || k.biaya.total || k.beli.keluar || k.beli.transfer || k.beli.hutangAkhir || k.totalQris || k.supUang || k.returTunai || k.bayar || k.manual || k.akhir || k.awal;
   if (!ada) return `<h3>Uang Tunai & Kasbon</h3><p class="muted">Belum ada data pada periode ini.</p>`;
   const lim = kasbonLimit();
   return `<h3>Uang Tunai & Kasbon</h3>
@@ -94,7 +94,9 @@ function kasHTML(k) {
     ${k.returTunai ? `<tr><td>− Uang return dikembalikan ke pembeli</td><td class="n">${rp(k.returTunai)}</td></tr>` : ''}
     ${k.supUang ? `<tr><td>+ Uang kembali dari supplier (return)</td><td class="n">${rp(k.supUang)}</td></tr>` : ''}
     <tr><td><b>Total uang tunai masuk (di laci)</b></td><td class="n"><b>${rp(k.uangMasuk)}</b></td></tr>
-    ${k.beli.keluar ? `<tr><td>− Bayar pembelian ke supplier (tunai${k.beli.lunas ? ': langsung/DP ' + rp(k.beli.tunai) + ' + cicilan/pelunasan ' + rp(k.beli.lunas) : ''})</td><td class="n">${rp(k.beli.keluar)}</td></tr><tr><td><b>Sisa uang tunai setelah bayar supplier</b></td><td class="n"><b>${rp(k.sisaTunai)}</b></td></tr>` : ''}
+    ${k.beli.keluar ? `<tr><td>− Bayar pembelian ke supplier (tunai${k.beli.lunas ? ': langsung/DP ' + rp(k.beli.tunai) + ' + cicilan/pelunasan ' + rp(k.beli.lunas) : ''})</td><td class="n">${rp(k.beli.keluar)}</td></tr>` : ''}
+    ${k.biaya.tunai ? `<tr><td>− Pengeluaran warung (tunai)</td><td class="n">${rp(k.biaya.tunai)}</td></tr>` : ''}
+    ${k.beli.keluar || k.biaya.tunai ? `<tr><td><b>Sisa uang tunai setelah dikurangi pembayaran</b></td><td class="n"><b>${rp(k.sisaTunai)}</b></td></tr>` : ''}
     ${k.beli.transfer ? `<tr><td>Dibayar ke supplier lewat transfer/QRIS <small class="muted">(tidak mengurangi uang tunai di laci)</small></td><td class="n">${rp(k.beli.transfer)}</td></tr>` : ''}
     ${k.beli.hutangAkhir ? `<tr><td>Hutang supplier belum dibayar (akhir periode)</td><td class="n">${rp(k.beli.hutangAkhir)}</td></tr>` : ''}
     ${k.totalQris ? `<tr><td><b>Uang masuk lewat QRIS (ke rekening)</b><br><small class="muted">penjualan ${rp(k.qris)}${k.bayarQris ? ' + bayar kasbon ' + rp(k.bayarQris) : ''} · cocokkan dengan mutasi di aplikasi bank / dompet digital</small></td><td class="n"><b>${rp(k.totalQris)}</b></td></tr>` : ''}
@@ -126,6 +128,8 @@ function reportHTML(r) {
     <div><small>Uang di barang (modal)</small><b>${rp(r.nilai)}</b><em>${S.items.size.toLocaleString('id-ID')} jenis barang</em></div>
   </div>
   ${r.noCostLines ? `<p class="rwarn">⚠️ ${r.noCostLines} baris penjualan memakai barang yang harga belinya belum diisi, sehingga untungnya dihitung penuh. Isi harga beli di menu Barang agar untung lebih akurat.</p>` : ''}
+
+  ${profitHTML(profitReport(r.from, r.to))}
 
   ${kasHTML(r.kas)}
 
@@ -159,7 +163,7 @@ function reportHTML(r) {
   ${r.idle.length ? `<div class="tw"><table class="rt"><thead><tr><th>Barang</th><th class="n">Stok</th><th class="n">Nilai modal</th></tr></thead><tbody>
     ${r.idle.slice(0, 10).map(x => `<tr><td>${esc(x.it.name)}</td><td class="n">${esc(fmtQty(x.it, x.qty))}</td><td class="n">${x.it.buy ? rp(x.val) : '-'}</td></tr>`).join('')}
     </tbody></table></div><p class="muted">${r.idle.length} barang tidak terjual; 10 modal terbesar ditampilkan.${r.len < 30 ? ' Periode pendek, hasil ini kurang bermakna.' : ''}</p>` : '<p class="muted">Semua barang yang punya stok terjual di periode ini.</p>'}
-  <p class="rfoot">Dibuat oleh ${APP_NAME} · angka dihitung dari data yang tercatat di HP ini. Untung kotor = harga jual − harga beli, belum dikurangi biaya (listrik, sewa, dll).</p>
+  <p class="rfoot">Dibuat oleh ${APP_NAME} · angka dihitung dari data yang tercatat di HP ini. Untung kotor = harga jual − harga beli, belum dikurangi pengeluaran warung; lihat bagian Untung Bersih.</p>
   </div>`;
 }
 
@@ -173,7 +177,8 @@ function viewLaporan() {
     <div class="grid2"><div><label>Urutkan barang terlaris menurut</label><select id="ls"><option value="qty" ${LP.sort === 'qty' ? 'selected' : ''}>Jumlah terjual</option><option value="omz" ${LP.sort === 'omz' ? 'selected' : ''}>Omzet</option><option value="laba" ${LP.sort === 'laba' ? 'selected' : ''}>Untung</option></select></div>
       <div><label>Nama toko di kop laporan</label><input id="ln" value="${esc(S.meta.storeName || '')}" placeholder="mis. Dinar Mart"></div></div>
     <div class="row" style="margin:12px 0"><button class="btn pri" id="prn">🖨️ Cetak / PDF</button><button class="btn ghost" id="xls">📊 Unduh Excel</button><button class="btn ghost" id="trn">📈 Lihat Tren</button></div>
-    <button class="btn ghost full" id="plh" style="margin-bottom:12px">📋 Daftar produk & lembar stok opname (pilih barang)</button></div>
+    <button class="btn ghost full" id="plh" style="margin-bottom:8px">📋 Daftar produk & lembar stok opname (pilih barang)</button>
+    <button class="btn ghost full" id="taxset" style="margin-bottom:12px">⚙️ Atur pajak & zakat</button></div>
     <div id="rpt">${reportHTML(buildReport(from, to))}</div>`;
   $$('[data-m]').forEach(b => b.onclick = () => { LP.mode = b.dataset.m; if (LP.mode === 'atur' && !LP.from) { LP.from = from; LP.to = to; } viewLaporan(); });
   const lf = $('#lf'), lt = $('#lt');
@@ -183,6 +188,7 @@ function viewLaporan() {
   $('#xls').onclick = exportExcel;
   $('#trn').onclick = () => go('tren');
   $('#plh').onclick = () => go('pilih');
+  $('#taxset').onclick = () => taxDialog(viewLaporan);
   $('#prn').onclick = () => {
     const old = document.title; document.title = 'Laporan ' + (S.meta.storeName || APP_NAME) + ' ' + fmtDate(from).replace(/\//g, '-') + ' sd ' + fmtDate(to).replace(/\//g, '-');
     const back = () => { document.title = old; window.removeEventListener('afterprint', back); };

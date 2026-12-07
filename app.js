@@ -86,7 +86,7 @@ function render() {
   $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB));
   $('#gear').classList.toggle('on', TAB === 'lainnya');
   $('#back').hidden = TAB === 'beranda';
-  ({ beranda: viewBeranda, jual: viewJual, masuk: viewMasuk, stok: viewStok, barang: viewBarang, lainnya: viewLainnya, laporan: viewLaporan, tren: viewTren, opname: viewOpname, kasbon: viewKasbon, retur: viewRetur, hutang: viewHutang, pilih: viewPilih })[TAB]();
+  ({ beranda: viewBeranda, jual: viewJual, masuk: viewMasuk, stok: viewStok, barang: viewBarang, lainnya: viewLainnya, laporan: viewLaporan, tren: viewTren, opname: viewOpname, kasbon: viewKasbon, retur: viewRetur, hutang: viewHutang, pilih: viewPilih, biaya: viewBiaya })[TAB]();
   updateChip();
 }
 function updateChip() {
@@ -175,6 +175,7 @@ function viewBeranda() {
       <button class="tl" data-go="kasbon"><span>📒</span>Kasbon${totalPiutang() > 0 ? ' <small>' + rp(totalPiutang()) + '</small>' : ''}</button>
       <button class="tl" data-go="retur"><span>↩️</span>Return Barang</button>
       <button class="tl" data-go="hutang"><span>🔔</span>Hutang Supplier${hutangTotal() > 0 ? ' <small>' + rp(hutangTotal()) + '</small>' : ''}</button>
+      <button class="tl" data-go="biaya"><span>💸</span>Pengeluaran</button>
       <button class="tl" data-go="opname"><span>🧮</span>Stok Opname${S.meta.opname ? ' <small>(berjalan)</small>' : ''}</button>
     </div>
     ${S.items.size === 0 ? `<div class="card"><b>Mulai di sini</b><p class="muted">Belum ada barang. Pilih salah satu:</p>
@@ -207,7 +208,7 @@ const cartTotal = () => S.cart.reduce((s, l) => s + l.qty * l.price, 0);
 function addToCart(it, k = 'S') {
   const us = unitsOf(it); const u = us.find(x => x.k === k) || us[0];
   const ex = S.cart.find(l => l.itemId === it.id && l.u === u.k);
-  if (ex) ex.qty++; else S.cart.push({ id: uid(), itemId: it.id, u: u.k, qty: 1, price: u.price });
+  if (ex) { ex.qty++; reprice(ex); } else { const l = { id: uid(), itemId: it.id, u: u.k, qty: 1, price: u.price }; reprice(l); S.cart.push(l); }
   renderCart();
 }
 function viewJual() {
@@ -225,17 +226,17 @@ function viewJual() {
   list.addEventListener('click', e => {
     const l = lineOf(e); if (!l) return; const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'del') S.cart = S.cart.filter(x => x !== l); else if (act === 'inc') l.qty++; else if (act === 'dec') l.qty = Math.max(1, l.qty - 1); else return;
-    renderCart();
+    reprice(l); renderCart();
   });
   list.addEventListener('input', e => {
     const l = lineOf(e); if (!l) return;
-    if (e.target.dataset.act === 'qty') l.qty = Math.max(1, Math.round(num(e.target.value)) || 1);
-    else if (e.target.dataset.act === 'price') l.price = Math.max(0, num(e.target.value)); else return;
+    if (e.target.dataset.act === 'qty') { l.qty = Math.max(1, Math.round(num(e.target.value)) || 1); reprice(l); const pr = e.target.closest('.line').querySelector('.pr'); if (pr) pr.value = l.price; }
+    else if (e.target.dataset.act === 'price') { l.price = Math.max(0, num(e.target.value)); l.manual = true; } else return;
     updateTotals();
   });
   list.addEventListener('change', e => {
     const l = lineOf(e); if (!l || e.target.dataset.act !== 'unit') return;
-    const u = unitsOf(S.items.get(l.itemId)).find(x => x.k === e.target.value); l.u = u.k; l.price = u.price; renderCart();
+    const u = unitsOf(S.items.get(l.itemId)).find(x => x.k === e.target.value); l.u = u.k; l.manual = false; reprice(l); renderCart();
   });
   renderCart();
 }
@@ -244,7 +245,7 @@ function updateBar() {
   if (!S.cart.length) { b.innerHTML = ''; return; }
   b.innerHTML = `<div class="cb2"><div class="cbinfo"><span>🛒 ${S.cart.length} barang · total</span><b>${rp(cartTotal())}</b></div><button class="btn red" id="cbx">Batal</button><button class="btn pri" id="cbp">Bayar</button></div>`;
   $('#cbp').onclick = payDialog;
-  $('#cbx').onclick = async () => { if (await ask('Batalkan transaksi ini? ' + S.cart.length + ' barang akan dikosongkan dari daftar.', 'Ya, batalkan', true)) { S.cart = []; renderCart(); toast('Transaksi dibatalkan.'); } };
+  $('#cbx').onclick = async () => { if (await ask('Batalkan transaksi ini? ' + S.cart.length + ' barang akan dikosongkan dari daftar.', 'Ya, batalkan', true)) { S.cart = []; DISC = 0; renderCart(); toast('Transaksi dibatalkan.'); } };
 }
 function needOf(itemId) { return S.cart.filter(l => l.itemId === itemId).reduce((s, l) => s + l.qty * (unitsOf(S.items.get(l.itemId)).find(u => u.k === l.u)?.n || 1), 0); }
 function updateTotals() {
@@ -263,16 +264,18 @@ function fillCart(c) {
         <input class="pr" type="number" inputmode="numeric" min="0" data-act="price" value="${l.price}" aria-label="Harga">
         <div class="step"><button data-act="dec" aria-label="Kurang">−</button><input class="qty" type="number" inputmode="numeric" min="1" data-act="qty" value="${l.qty}" aria-label="Jumlah"><button data-act="inc" aria-label="Tambah">+</button></div>
       </div>
+      ${l.u === 'S' && promoActive(it) ? `<div class="hint">🏷️ Promo: beli ${it.promoMin}+ jadi ${rp(it.promoPrice)}</div>` : ''}
       <div class="l3"><span class="hint ${bad ? 'bad' : ''}">${bad ? '⚠️ Stok tercatat hanya ' : 'Sisa '}${esc(fmtQty(it, st.qty))}</span><b class="sub">${rp(l.qty * l.price)}</b></div>
     </div>`;
   }).join('') : `<div class="empty">${S.items.size ? 'Belum ada barang di transaksi ini.<br>Scan barcode atau ketik nama barang di atas. Satu transaksi boleh banyak barang.' : 'Belum ada produk. Input dulu di menu <b>Produk</b>.'}</div>`;
 }
 function payDialog() {
   if (!S.cart.length) { toast('Keranjang masih kosong.'); return; }
-  const total = cartTotal(); let cash = '';
+  const disc = payDisc(), total = cartTotal() - disc; let cash = '';
   const over = S.cart.some(l => needOf(l.itemId) > (S.stock.get(l.itemId)?.qty ?? 0));
   const quick = [...new Set([...[5000, 10000, 20000, 50000, 100000].filter(x => x >= total)])].slice(0, 4);
-  modal(`<div class="paytot"><small>Total bayar</small><b>${rp(total)}</b></div>
+  modal(`<div class="paytot"><small>Total bayar</small><b>${rp(total)}</b>${disc ? `<small>sudah diskon ${rp(disc)}</small>` : ''}</div>
+    <button class="btn ghost full" id="dc" style="margin-bottom:8px">🏷️ ${disc ? 'Ubah diskon' : 'Beri diskon'}</button>
     ${over ? '<p class="muted" style="color:var(--red)">⚠️ Ada barang yang stok tercatatnya kurang. Tetap bisa disimpan, cek lagi di Stok.</p>' : ''}
     <div class="cashbox"><small>Uang diterima</small><b id="cashv">Rp0</b></div>
     <div class="chg" id="chg">Tekan Simpan kalau uang pas</div>
@@ -282,18 +285,19 @@ function payDialog() {
     <button class="btn ghost full" id="kb" style="margin-top:8px">📒 Kasbon (belum dibayar / kurang bayar)</button>
     <div class="btnrow"><button class="btn ghost" id="no">Batal</button><button class="btn pri" id="ok">Simpan penjualan</button></div>`, {
     onMount: (m, close) => {
+      $('#dc', m).onclick = () => { close(); discDialog(payDialog); };
       $('#qr', m).onclick = () => { // uang tunai yang sudah diketik dihitung dulu, sisanya lewat QRIS
         const paid = cash === '' ? 0 : Number(cash);
         if (paid >= total) { toast('Uang tunai sudah cukup. Kosongkan uang diterima untuk bayar penuh lewat QRIS.', 4500); return; }
         const rest = total - paid;
         qrisPayDialog(rest, async () => {
-          await saveSale(S.cart.map(l => ({ itemId: l.itemId, u: l.u, qty: l.qty, price: l.price })), paid, null, rest);
-          close(); S.cart = []; toast('Tersimpan ✅ ' + rp(total) + ' · QRIS ' + rp(rest) + (paid ? ' + tunai ' + rp(paid) : ''), 4000); render();
+          const sale = await saveSale(payLines(), paid, null, rest);
+          close(); afterSale(sale, 'Tersimpan ✅ ' + rp(total) + ' · QRIS ' + rp(rest) + (paid ? ' + tunai ' + rp(paid) : ''));
         });
       };
       $('#kb', m).onclick = () => { // uang diterima = bayar sekarang; sisanya jadi kasbon
         const paid = cash === '' ? 0 : Math.min(Number(cash), total);
-        kasbonFromPay(total, paid, S.cart.map(l => ({ itemId: l.itemId, u: l.u, qty: l.qty, price: l.price })), msg => { close(); S.cart = []; toast(msg, 4500); render(); });
+        kasbonFromPay(total, paid, payLines(), (msg, sale) => { close(); afterSale(sale, msg); });
       };
       const upd = () => {
         const got = cash === '' ? 0 : Number(cash); $('#cashv', m).textContent = rp(got); const c = $('#chg', m);
@@ -312,10 +316,8 @@ function payDialog() {
         const got = cash === '' ? total : Number(cash);
         if (got < total && !(await ask('Uang kurang ' + rp(total - got) + '. Tetap simpan sebagai lunas?', 'Tetap simpan'))) return;
         try {
-          const lines = S.cart.map(l => ({ itemId: l.itemId, u: l.u, qty: l.qty, price: l.price }));
-          await saveSale(lines, got); close(); S.cart = [];
-          toast('Tersimpan ✅ ' + rp(total) + (got > total ? ' · kembalian ' + rp(got - total) : ''), 3500);
-          render();
+          const sale = await saveSale(payLines(), got); close();
+          afterSale(sale, 'Tersimpan ✅ ' + rp(total) + (got > total ? ' · kembalian ' + rp(got - total) : ''));
         } catch (e) { toast('Gagal menyimpan: ' + (e.message || e), 6000); }
       };
     },
@@ -528,6 +530,10 @@ function openItemForm(it, pre, onDone) {
       <div class="grid3"><div><label>Nama</label><input id="f_uB" value="${esc(d.uB)}"></div><div><label>Isi (ecer)</label><input id="f_bq" type="number" inputmode="numeric" min="0" value="${val(d.bigQty)}"></div><div><label>Harga jual dus</label><input id="f_pB" type="number" inputmode="numeric" min="0" value="${val(d.pB)}" placeholder="otomatis"></div></div>
       <label>Barcode dus (kalau ada)</label><div class="searchrow"><input id="f_bcB" inputmode="numeric" value="${esc(d.bcB)}"><button class="btn sq" data-scan="f_bcB" type="button">📷</button></div></div>
     <p class="muted" id="f_hint"></p>
+    <div class="sec">Promo (boleh kosong)</div>
+    <div class="card"><div class="grid2"><div><label>Minimal beli (ecer)</label><input id="f_pmin" type="number" inputmode="numeric" min="0" value="${val(d.promoMin)}"></div><div><label>Harga promo per ecer</label><input id="f_pprice" type="number" inputmode="numeric" min="0" value="${val(d.promoPrice)}"></div></div>
+      <label>Berlaku sampai (kosong = seterusnya)</label><input id="f_pend" type="date" value="${esc(d.promoEnd || '')}">
+      <p class="muted" style="margin:4px 0 0">Isi minimal 1 untuk potongan harga biasa, atau 3 untuk "beli 3 lebih murah".</p></div>
     <div class="sec">Lainnya</div>
     <label>Stok minimum (dalam satuan ecer, untuk peringatan hampir habis)</label><input id="f_min" type="number" inputmode="numeric" min="0" value="${val(d.min)}">
     <div class="btnrow"><button class="btn ghost" id="cancel">Batal</button><button class="btn pri" id="save">Simpan</button></div>
@@ -559,7 +565,10 @@ function openItemForm(it, pre, onDone) {
           uS: g('f_uS').value.trim() || 'pcs', uM: g('f_uM').value.trim() || 'pak', uB: g('f_uB').value.trim() || 'dus',
           midQty: Math.round(num(g('f_mq').value)), bigQty: Math.round(num(g('f_bq').value)),
           buy: num(g('f_buy').value), pS: num(g('f_pS').value), pM: num(g('f_pM').value), pB: num(g('f_pB').value),
-          min: Math.round(num(g('f_min').value)) };
+          min: Math.round(num(g('f_min').value)),
+          promoMin: Math.round(num(g('f_pmin').value)), promoPrice: num(g('f_pprice').value), promoEnd: g('f_pend').value };
+        if (o.promoPrice && !o.promoMin) o.promoMin = 1;
+        if (o.promoPrice && o.pS && o.promoPrice >= o.pS) { toast('Harga promo harus lebih murah dari harga ecer.', 4500); return; }
         let autoCode = false; if (isNew && !o.barcode) { o.barcode = nextInternalCode(); autoCode = true; } // barang tanpa barcode: buatkan kode sendiri
         if (o.midQty < 2) { o.midQty = 0; o.pM = 0; o.bcM = ''; }
         if (o.bigQty < 2) { o.bigQty = 0; o.pB = 0; o.bcB = ''; }
@@ -584,7 +593,7 @@ function viewLainnya() {
   $('#view').innerHTML = `<h2>Lainnya</h2>
     <div class="sec">Hari ini</div>
     <div class="sum"><div><b>${rp(omzet)}</b><span>penjualan (${td.length} transaksi)</span></div><div><b>${rp(laba)}</b><span>perkiraan untung kotor</span></div></div>
-    <div id="hist">${td.length ? td.slice(0, 15).map(s => `<div class="ir"><div><span class="n">${fmtTime(s.ts)} · ${s.lines.length} barang${s.qris ? ' · QRIS' + (s.qris < s.total ? ' ' + rp(s.qris) : '') : ''}</span><small>${esc(s.lines.map(l => l.name + ' ×' + l.qty).join(', ').slice(0, 90))}</small></div><div class="r"><b>${rp(s.total)}</b><br><button class="btn sm ghost" data-sedit="${s.id}">Ubah</button> <button class="btn sm red" data-void="${s.id}">Batalkan</button></div></div>`).join('') : '<div class="empty">Belum ada penjualan hari ini.</div>'}</div>
+    <div id="hist">${td.length ? td.slice(0, 15).map(s => `<div class="ir"><div><span class="n">${fmtTime(s.ts)} · ${s.lines.length} barang${s.qris ? ' · QRIS' + (s.qris < s.total ? ' ' + rp(s.qris) : '') : ''}</span><small>${esc(s.lines.map(l => l.name + ' ×' + l.qty).join(', ').slice(0, 90))}</small></div><div class="r"><b>${rp(s.total)}</b><br><button class="btn sm ghost" data-struk="${s.id}">Struk</button> <button class="btn sm ghost" data-sedit="${s.id}">Ubah</button> <button class="btn sm red" data-void="${s.id}">Batalkan</button></div></div>`).join('') : '<div class="empty">Belum ada penjualan hari ini.</div>'}</div>
 
     <div class="sec">Tutup periode (disarankan tiap 2 bulan)</div>
     <p class="muted">Menyimpan arsip Excel lalu mengosongkan riwayat penjualan lama. Stok dan tanggal kedaluwarsa tetap. ${(() => { const a = periodAge(); return a ? 'Sudah <b>' + a.days + ' hari</b> sejak ' + (a.fromClose ? 'tutup periode terakhir' : 'penjualan pertama') + '.' : ''; })()}</p>
@@ -603,6 +612,9 @@ function viewLainnya() {
     ${qrisReady() ? `<label style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="qa" ${qrisAuto() ? 'checked' : ''} style="width:24px;min-height:24px"> Isi nominal otomatis di kode QRIS</label>
     <p class="muted" style="margin:4px 0 0">Matikan kalau pembeli gagal membayar dengan kode ber-nominal. Pembeli lalu mengetik nominal sendiri.</p>
     <button class="btn ghost full" id="qd" style="margin-top:8px">Hapus QRIS toko</button>` : ''}
+
+    <div class="sec">Struk pembeli</div>
+    <button class="btn ghost full" id="strukset">🧾 Pengaturan struk (alamat, lebar kertas)</button>
 
     <div class="sec">Keamanan</div>
     <p class="muted">${S.meta.pin ? '🔒 PIN aktif.' : 'Belum ada PIN. Siapa pun yang memegang HP bisa membuka data toko.'}</p>
@@ -631,6 +643,8 @@ function viewLainnya() {
   $('#close').onclick = tutupDialog;
   $('#bk').onclick = backupNow;
   $('#pin').onclick = pinDialog;
+  $('#strukset').onclick = () => strukSettings(viewLainnya);
+  $$('[data-struk]').forEach(b => b.onclick = () => { const s = S.sales.find(x => x.id === b.dataset.struk); if (s) strukDialog(s); });
   $('#qs').onclick = () => qrisSetupDialog(viewLainnya);
   const qa = $('#qa'); if (qa) qa.onclick = async () => { await setMeta('qrisAuto', !qrisAuto()); viewLainnya(); };
   const qd = $('#qd'); if (qd) qd.onclick = async () => { if (!(await ask('Hapus QRIS toko dari aplikasi ini?', 'Hapus', true))) return; await commit([{ s: 'meta', del: 'qris' }, { s: 'meta', del: 'qrisName' }]); delete S.meta.qris; delete S.meta.qrisName; viewLainnya(); };

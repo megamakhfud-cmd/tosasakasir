@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Inti aplikasi: data, hitung stok, cadangan, impor ===== */
-const VERSION_LABEL = 'v39';
+const VERSION_LABEL = 'v40';
 const APP_NAME = 'Tosasa Kasir';
 const APP_VER = '0.1 (Tahap 1)';
 
@@ -120,6 +120,7 @@ function reindex() {
 }
 async function loadAll() {
   const [items, events, sales, meta, custs, ledger, rets, purs] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta'), getAll('customers'), getAll('ledger'), getAll('returns'), getAll('purchases')]);
+  S.expenses = await getAll('expenses');
   S.purchases = purs.sort((a, b) => b.ts - a.ts);
   S.returns = rets.sort((a, b) => b.ts - a.ts);
   S.cust = new Map(custs.map(c => [c.id, c])); S.ledger = ledger.sort((a, b) => a.ts - b.ts);
@@ -169,9 +170,9 @@ async function saveSale(lines, cash, kasbon, qris) { // kasbon: { custId, amount
   const ts = Date.now(); const id = uid();
   const sl = lines.map(l => {
     const it = S.items.get(l.itemId); const u = unitsOf(it).find(x => x.k === l.u) || unitsOf(it)[0];
-    return { itemId: it.id, name: it.name, unit: u.name, n: u.n, qty: l.qty, price: l.price, cost: (it.buy || 0) * u.n };
+    return { itemId: it.id, name: it.name, unit: u.name, n: u.n, qty: l.qty, price: l.price, gross: l.gross ?? l.price, list: l.list ?? l.price, cost: (it.buy || 0) * u.n };
   });
-  const total = sl.reduce((s, l) => s + l.qty * l.price, 0);
+  const total = Math.round(sl.reduce((s, l) => s + l.qty * l.price, 0));
   const sale = { id, ts, lines: sl, total, cash: (kasbon || qris) ? (cash || 0) : (cash || total), void: false };
   if (qris > 0) sale.qris = Math.round(qris);
   const extra = [{ s: 'sales', put: sale }]; let led = null;
@@ -200,9 +201,11 @@ async function voidSale(sale) {
 const salesToday = () => { const t0 = new Date(todayStr() + 'T00:00:00').getTime(); return S.sales.filter(s => !s.void && s.ts >= t0); };
 
 /* ---------- Cadangan ---------- */
+const EXTRA_META = ['strukAddr', 'strukPhone', 'strukFoot', 'strukW', 'strukAsk', 'taxMode', 'zakatMode', 'zakatCash', 'zakatNisab'];
 async function exportBackup(opt = {}) {
   const [items, events, sales, meta, customers, ledger, returns, purchases] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta'), getAll('customers'), getAll('ledger'), getAll('returns'), getAll('purchases')]);
-  const data = { app: 'notajadi', version: 5, exportedAt: new Date().toISOString(), items, events, sales, customers, ledger, returns, purchases, meta: meta.filter(m => !['lastBackup', 'pin', 'pinMin', 'opname'].includes(m.key)) };
+  const expenses = await getAll('expenses');
+  const data = { app: 'notajadi', version: 6, expenses, exportedAt: new Date().toISOString(), items, events, sales, customers, ledger, returns, purchases, meta: meta.filter(m => !['lastBackup', 'pin', 'pinMin', 'opname'].includes(m.key)) };
   const name = 'cadangan-tosasa-kasir-' + todayStr() + '.json';
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   let shared = false;
@@ -225,13 +228,14 @@ async function exportBackup(opt = {}) {
 async function importBackup(text) {
   const d = JSON.parse(text);
   if (d.app !== 'notajadi' || !Array.isArray(d.items)) throw new Error('Ini bukan file cadangan Tosasa Kasir (atau Nota Jadi).');
-  const ops = [{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'customers', clear: true }, { s: 'ledger', clear: true }, { s: 'returns', clear: true }, { s: 'purchases', clear: true }];
+  const ops = [{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'customers', clear: true }, { s: 'ledger', clear: true }, { s: 'returns', clear: true }, { s: 'purchases', clear: true }, { s: 'expenses', clear: true }];
+  (d.expenses || []).forEach(x => ops.push({ s: 'expenses', put: x }));
   (d.purchases || []).forEach(x => ops.push({ s: 'purchases', put: x }));
   (d.returns || []).forEach(x => ops.push({ s: 'returns', put: x }));
   (d.customers || []).forEach(x => ops.push({ s: 'customers', put: x }));
   (d.ledger || []).forEach(x => ops.push({ s: 'ledger', put: x }));
   if (Array.isArray(d.meta)) { // cadangan versi 2 menyimpan pengaturan dan ringkasan tren
-    for (const k of ['trend', 'closed', 'lastClose', 'storeName', 'opname', 'opnameLast', 'kasbonLimit', 'qris', 'qrisName', 'qrisAuto']) ops.push({ s: 'meta', del: k });
+    for (const k of ['trend', 'closed', 'lastClose', 'storeName', 'opname', 'opnameLast', 'kasbonLimit', 'qris', 'qrisName', 'qrisAuto', ...EXTRA_META]) ops.push({ s: 'meta', del: k });
     d.meta.forEach(x => ops.push({ s: 'meta', put: x }));
   }
   d.items.forEach(x => ops.push({ s: 'items', put: x }));
@@ -240,7 +244,8 @@ async function importBackup(text) {
   await commit(ops); await loadAll();
 }
 async function wipeAll() {
-  await commit([{ s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'customers', clear: true }, { s: 'ledger', clear: true }, { s: 'returns', clear: true }, { s: 'purchases', clear: true },
+  await commit([{ s: 'expenses', clear: true }, ...EXTRA_META.map(k => ({ s: 'meta', del: k })),
+    { s: 'items', clear: true }, { s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'customers', clear: true }, { s: 'ledger', clear: true }, { s: 'returns', clear: true }, { s: 'purchases', clear: true },
     { s: 'meta', del: 'trend' }, { s: 'meta', del: 'closed' }, { s: 'meta', del: 'lastClose' }, { s: 'meta', del: 'opname' }, { s: 'meta', del: 'opnameLast' }, { s: 'meta', del: 'pin' }, { s: 'meta', del: 'pinMin' }, { s: 'meta', del: 'kasbonLimit' }, { s: 'meta', del: 'qris' }, { s: 'meta', del: 'qrisName' }, { s: 'meta', del: 'qrisAuto' }]);
   await loadAll();
 }

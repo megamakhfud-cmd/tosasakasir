@@ -199,8 +199,8 @@ function kasbonFromPay(total, paid, lines, doneCb) {
     }
     if (!(await ask(`Catat ${rp(rest)} sebagai kasbon ${c.name}?${paid > 0 ? ' Dibayar sekarang ' + rp(paid) + '.' : ''}${lama > 0 ? ' Kasbon sebelumnya ' + rp(lama) + '.' : ''}`, 'Catat kasbon'))) return;
     try {
-      await saveSale(lines, paid, { custId: id, amount: rest });
-      doneCb(`Tersimpan ✅ kasbon ${c.name} ${rp(rest)} (total ${rp(lama + rest)})`);
+      const sale = await saveSale(lines, paid, { custId: id, amount: rest });
+      doneCb(`Tersimpan ✅ kasbon ${c.name} ${rp(rest)} (total ${rp(lama + rest)})`, sale);
     } catch (e) { toast('Gagal menyimpan: ' + (e.message || e), 6000); }
   }, 'Kasbon untuk siapa?');
 }
@@ -227,6 +227,6 @@ function kasReport(from, to) {
   const days = [...day.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => ({ d: k, ...v }));
   const bk = beliKas(from, to); const uangMasuk = tunai + (bayar - returKasbon - bayarQris) - returTunai + supUang;
   return { from, to, omzet, tunai, kasbon, trxKasbon, manual, bayar, nBayar, returKasbon, returTunai, supUang, qris, bayarQris, totalQris: qris + bayarQris, uangMasuk, awal, akhir, owing, days,
-    beli: bk, sisaTunai: uangMasuk - bk.keluar,
+    beli: bk, biaya: expTotals(from, to), sisaTunai: uangMasuk - bk.keluar - expTotals(from, to).tunai,
     cocok: awal + kasbon + manual - bayar === akhir };
 }

@@ -208,3 +208,21 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 
 /* Lembar opname cetak: baris lebih tinggi, bergaris untuk ditulis tangan */
 @media print{.rt.ruled td{border:1px solid #999;padding:8px 6px}}
+
+/* Struk pembeli */
+.strukbox{max-height:48vh;overflow:auto;background:#e9e9e9;padding:10px;border-radius:10px}
+.struk{background:#fff;color:#000;margin:0 auto;padding:8px;font:12px/1.35 'Courier New',monospace}
+.struk.w58{width:58mm;max-width:100%}.struk.w80{width:80mm;max-width:100%}
+.struk hr{border:0;border-top:1px dashed #000;margin:5px 0}
+.struk .sc{text-align:center}.struk .sr{display:flex;justify-content:space-between;gap:6px}.struk .sr span:last-child{white-space:nowrap}
+.struk .big{font-weight:700;font-size:14px}
+@media print{
+  body.pstruk > *:not(#modalRoot){display:none!important}
+  body.pstruk #modalRoot{display:block!important}
+  body.pstruk #modalRoot > *:not(:last-child){display:none!important}
+  body.pstruk .overlay{position:static!important;background:none!important;padding:0!important;display:block!important}
+  body.pstruk .sheet{box-shadow:none!important;max-width:none!important;max-height:none!important;padding:0!important;overflow:visible!important}
+  body.pstruk .sheet > *:not(.strukbox){display:none!important}
+  body.pstruk .strukbox{max-height:none!important;overflow:visible!important;background:none!important;padding:0!important}
+  body.pstruk .struk{margin:0;padding:0}
+}

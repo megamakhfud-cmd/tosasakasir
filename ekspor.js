@@ -166,11 +166,12 @@ function buildWorkbook(from, to) {
     [TT('Uang tunai & kasbon'), ''], ['Periode', fmtDate(from) + ' – ' + fmtDate(to)], [],
     [H('Keterangan'), H('Jumlah (Rp)')],
     ['Omzet penjualan', N(kr.omzet)], ['  dicatat sebagai kasbon', N(kr.kasbon)], ['  dibayar lewat QRIS', N(kr.qris)], ['Uang tunai dari penjualan', N(kr.tunai)],
-    ['Pembayaran kasbon diterima (tunai)', N(kr.bayar - kr.returKasbon - kr.bayarQris)], ['Uang return dikembalikan ke pembeli (−)', N(kr.returTunai)], ['Uang kembali dari supplier (+)', N(kr.supUang)], ['Total uang tunai masuk (di laci)', N(kr.uangMasuk)], ['Bayar pembelian ke supplier, tunai langsung (−)', N(kr.beli.tunai)], ['Cicilan / pelunasan hutang supplier (−)', N(kr.beli.lunas)], ['Sisa uang tunai setelah bayar supplier', N(kr.sisaTunai)], ['Dibayar ke supplier lewat transfer/QRIS (tidak mengurangi laci)', N(kr.beli.transfer)], ['Hutang supplier belum dibayar (akhir periode)', N(kr.beli.hutangAkhir)], ['Uang masuk lewat QRIS (penjualan + bayar kasbon)', N(kr.totalQris)], [],
+    ['Pembayaran kasbon diterima (tunai)', N(kr.bayar - kr.returKasbon - kr.bayarQris)], ['Uang return dikembalikan ke pembeli (−)', N(kr.returTunai)], ['Uang kembali dari supplier (+)', N(kr.supUang)], ['Total uang tunai masuk (di laci)', N(kr.uangMasuk)], ['Bayar pembelian ke supplier, tunai langsung (−)', N(kr.beli.tunai)], ['Cicilan / pelunasan hutang supplier (−)', N(kr.beli.lunas)], ['Pengeluaran warung, tunai (−)', N(kr.biaya.tunai)], ['Sisa uang tunai setelah dikurangi pembayaran', N(kr.sisaTunai)], ['Dibayar ke supplier lewat transfer/QRIS (tidak mengurangi laci)', N(kr.beli.transfer)], ['Hutang supplier belum dibayar (akhir periode)', N(kr.beli.hutangAkhir)], ['Uang masuk lewat QRIS (penjualan + bayar kasbon)', N(kr.totalQris)], [],
     ['Kasbon awal periode', N(kr.awal)], ['Kasbon baru dari penjualan', N(kr.kasbon)], ['Utang dicatat manual', N(kr.manual)], ['Dibayar (termasuk potongan return)', N(kr.bayar)], ['Kasbon akhir periode', N(kr.akhir)], [],
     [H('Tanggal'), H('Tunai jual'), H('Bayar kasbon'), H('Kasbon baru'), H('QRIS masuk')],
     ...kr.days.map(d => [d.d, N(d.tunai), N(d.bayar), N(d.kasbon + d.manual), N(d.qris)]),
   ] });
+  sh.splice(1, 0, ...profitSheets(from, to));
   // Pembelian dan hutang supplier
   const pl = purchasesIn(from, to).slice().sort((a, b) => a.ts - b.ts);
   sh.push({ name: 'Pembelian', freeze: 1, cols: [12, 8, 26, 12, 16, 16, 16, 14, 14, 50], rows: [
@@ -219,7 +220,7 @@ async function closePeriod(from, to) {
   }
   const closed = [...(S.meta.closed || []), { from, to, at: cutoff, omzet: sum.omzet, laba: sum.laba, trx: sum.trx }];
   const trend = getTrend(); // ringkasan lama + seluruh penjualan periode ini, sebelum riwayat dihapus
-  await commit([{ s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'returns', clear: true }, ...S.purchases.filter(p => p.pay === 'TUNAI' || p.paid).map(p => ({ s: 'purchases', del: p.id })),
+  await commit([{ s: 'events', clear: true }, { s: 'sales', clear: true }, { s: 'returns', clear: true }, ...expensesIn(from, to).map(e => ({ s: 'expenses', del: e.id })), ...S.purchases.filter(p => p.pay === 'TUNAI' || p.paid).map(p => ({ s: 'purchases', del: p.id })),
     ...opening.map(e => ({ s: 'events', put: e })),
     { s: 'meta', put: { key: 'trend', value: trend } },
     { s: 'meta', put: { key: 'closed', value: closed } }, { s: 'meta', put: { key: 'lastClose', value: cutoff } }]);

@@ -46,9 +46,9 @@ async function saleEdit(s) { // koreksi: batalkan lalu isi ulang keranjang dari 
   for (const l of s.lines) {
     const it = S.items.get(l.itemId); if (!it) continue;
     const u = unitsOf(it).find(x => x.n === l.n) || unitsOf(it)[0];
-    cart.push({ id: uid(), itemId: it.id, u: u.k, qty: l.qty, price: l.price });
+    cart.push({ id: uid(), itemId: it.id, u: u.k, qty: l.qty, price: l.gross ?? l.price, manual: true });
   }
-  await voidSale(s); S.cart = cart; toast('Perbaiki isi keranjang lalu tekan Bayar.', 4000); go('jual');
+  await voidSale(s); S.cart = cart; DISC = saleDisc(s); toast('Perbaiki isi keranjang lalu tekan Bayar.', 4000); go('jual');
 }
 
 /* ---------- Catatan kasbon ---------- */
