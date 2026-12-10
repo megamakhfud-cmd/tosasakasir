@@ -2,7 +2,9 @@
 /* ===== Barang masuk dari foto nota (tanpa server) =====
    Foto nota dibaca di Gem/Gemini milik pengguna. Hasilnya (teks berformat) ditempel di sini,
    diperiksa, lalu masuk ke stok lengkap dengan harga beli dan tanggal kedaluwarsa. */
-const NOTA_FORMAT = 'barcode;nama;jumlah;satuan;harga_beli;kedaluwarsa';
+const NOTA_FORMAT = 'barcode;nama;jumlah;satuan;harga_beli;kedaluwarsa;ppn';
+const ppnRate = () => (S.meta.ppnRate ?? 11); // tarif efektif PPN barang umum sejak 2025 (12% x 11/12); bisa diubah di layar nota
+const notaCost = r => Math.round((r.cost || 0) * (r.ppnMode === 'add' ? 1 + ppnRate() / 100 : 1) * 100) / 100; // modal yang disimpan, sudah termasuk PPN bila perlu
 const NOTA_PROMPT = `ATURAN UTAMA: jawabanmu HANYA berisi baris data. Tidak boleh ada kalimat lain: jangan menyapa, jangan menjelaskan, jangan bertanya, jangan menyimpulkan, jangan meminta foto ulang. Kalau ada bagian yang kurang jelas, tetap tulis barisnya dan beri tanda ? di akhir nama.
 
 Kamu adalah pembaca nota/faktur belanja untuk toko kelontong. Setiap kali saya mengirim foto nota atau faktur, baca SEMUA barang di dalamnya, lalu balas HANYA dengan daftar barang dalam teks biasa: tanpa kalimat pembuka atau penutup, tanpa penjelasan, tanpa tabel markdown, tanpa blok kode. Satu barang per baris, dipisah titik koma (;), urutan kolom persis:
@@ -14,7 +16,7 @@ Aturan:
 - Jangan tulis baris total, subtotal, diskon, PPN, ongkos kirim, atau pembulatan. Hanya baris barang. Catatan potongan di bagian bawah faktur (angka minus) juga bukan barang.
 - Kolom PCODE, kode, atau kode barang adalah kode supplier: bukan nama dan bukan barcode. Kalau faktur tidak mencetak barcode, kolom barcode dikosongkan.
 - Faktur distributor sering memakai kolom jumlah berformat KARTON.LUSIN.SATUAN, contoh 0.4.0 atau 0.0.3. Ubah ke total satuan terkecil: karton x isi per karton + lusin x 12 + satuan. Isi per karton ada di nama barang (angka sebelum X, contoh 48X80G berarti 48 per karton). Tulis jumlah dalam satuan pcs.
-- Untuk faktur seperti itu, harga_beli = angka di kolom Total Rp (sudah termasuk diskon; kalau tidak ada kolom itu pakai Jumlah Rp) dibagi jumlah pcs, dibulatkan ke rupiah. Jangan memakai harga per karton.
+- Untuk faktur seperti itu, harga_beli = angka di kolom Total Rp (sudah termasuk diskon; kalau tidak ada kolom itu pakai Jumlah Rp) dibagi jumlah pcs, dibulatkan ke rupiah. Jangan memakai harga per karton. Kolom harga yang bertuliskan +PPN berarti ppn = sudah.
 - Contoh faktur karton.lusin.satuan: baris KOPI CONTOH 48X20G, jumlah 0.0.3, Total Rp 12,000 menjadi ;KOPI CONTOH 48X20G;3;pcs;4000; dan baris SABUN CONTOH 384X11ML, jumlah 0.4.0, Total Rp 17,600 menjadi ;SABUN CONTOH 384X11ML;48;pcs;367;
 - barcode: isi HANYA kalau ada angka barcode 8 sampai 13 digit yang tercetak jelas di nota atau terlihat di kemasan. Kode barang pendek dari supplier (contoh A001 atau 10234) BUKAN barcode: kosongkan kolom barcode. Jangan menebak, jangan memotong atau menambah angka.
 - jumlah: angka saja, jumlah yang dibeli dalam satuan di kolom berikutnya.
@@ -22,13 +24,14 @@ Aturan:
 - harga_beli: harga per satuan tersebut, angka saja tanpa titik, koma, dan tanpa Rp. Kalau nota hanya memberi total baris, bagi dengan jumlah.
 - kedaluwarsa: format TAHUN-BULAN-TANGGAL (contoh 2027-03-31) kalau terlihat, kalau tidak ada kosongkan.
 - Kalau tidak yakin dengan sebuah angka atau nama, tetap tulis apa adanya lalu beri tanda ? di akhir nama.
-- Kolom yang kosong tetap ditulis dengan titik koma, sehingga setiap baris selalu punya 6 kolom.
+- ppn: isi sudah kalau harga_beli yang kamu tulis SUDAH termasuk PPN (misalnya kolom harga bertuliskan +PPN, incl PPN, atau harga akhir). Isi belum kalau harga di faktur BELUM termasuk PPN (misalnya ada tulisan DPP, harga sebelum PPN, atau PPN baru ditambahkan di bagian bawah faktur). Jangan menghitung PPN sendiri, tulis harga persis seperti di faktur. Kosongkan kalau faktur tidak memakai PPN atau kamu tidak yakin.
+- Kolom yang kosong tetap ditulis dengan titik koma, sehingga setiap baris selalu punya 7 kolom.
 
 Contoh jawaban yang benar:
 ${NOTA_FORMAT}
-8996001600146;Indomie Goreng 85g;2;dus;112000;2027-03-31
-;Beras Lele 5 kg;1;pcs;68000;
-;Gula Pasir Curah;5;kg;17500;`;
+8996001600146;Indomie Goreng 85g;2;dus;112000;2027-03-31;sudah
+;Beras Lele 5 kg;1;pcs;68000;;
+;Gula Pasir Curah;5;kg;17500;;belum`;
 
 const _norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const _isBig = u => /^(dus|karton|box|ktn|krt|colly|koli)$/i.test(u);
@@ -43,9 +46,9 @@ function notaParse(text) {
     const c = line.split(/;|\t/).map(x => x.trim());
     if (c.length < 3) continue;
     if (/^barcode$/i.test(c[0]) || /^nama$/i.test(c[1])) continue; // judul
-    const [barcode, name, qty, unit, cost, exp] = c;
+    const [barcode, name, qty, unit, cost, exp, ppn] = c;
     if (!name) continue;
-    rows.push({ barcode: (() => { const d = (barcode || '').replace(/\D/g, ''); return d.length >= 8 ? d : ''; })() /* kode pendek supplier bukan barcode */, name: name.replace(/\?+$/, '').trim(), doubt: /\?\s*$/.test(name), qty: Math.round(num(qty)) || 1, unitText: unit || '', cost: num(cost), exp: parseDateAny(exp) });
+    rows.push({ barcode: (() => { const d = (barcode || '').replace(/\D/g, ''); return d.length >= 8 ? d : ''; })() /* kode pendek supplier bukan barcode */, name: name.replace(/\?+$/, '').trim(), doubt: /\?\s*$/.test(name), qty: Math.round(num(qty)) || 1, unitText: unit || '', cost: num(cost), exp: parseDateAny(exp), ppnMode: /^belum/i.test((ppn || '').trim()) ? 'add' : 'incl' });
   }
   return rows;
 }
@@ -77,6 +80,7 @@ function notaDialog() {
     <button class="btn pri full" id="go2" style="min-height:56px;font-size:17px">② Kembali ke sini: tempel &amp; baca</button>
     <p class="muted" style="margin:6px 0 0">Setelah menyalin jawaban Gem, cukup kembali ke aplikasi ini lalu tekan ②. Kadang HP meminta izin menempel, pilih Izinkan.</p>
     <details style="margin-top:10px"><summary class="muted">Tempel manual / pengaturan Gem (sekali saja)</summary>
+      <label>Tarif PPN (%) untuk harga yang belum termasuk PPN</label><input id="pr" type="number" inputmode="decimal" min="0" max="25" step="0.5" value="${ppnRate()}">
       <label>Tempel jawaban Gem di sini</label>
       <textarea id="np" rows="4" placeholder="${NOTA_FORMAT}\n8996001600146;Indomie Goreng 85g;2;dus;112000;2027-03-31" style="width:100%;font-size:14px"></textarea>
       <button class="btn ghost full" id="rd" style="margin-top:8px">Baca</button>
@@ -91,6 +95,7 @@ function notaDialog() {
     onClose: () => { if (onVisRef) document.removeEventListener('visibilitychange', onVisRef); },
     onMount: (m, cl) => {
       $('#x', m).onclick = cl;
+      $('#pr', m).onchange = async e => { const v = Math.min(25, Math.max(0, num(e.target.value))); e.target.value = v; await setMeta('ppnRate', v); draw(); toast('Tarif PPN ' + v + '% tersimpan', 2500); };
       const copyPrompt = async () => {
         try { await navigator.clipboard.writeText(NOTA_PROMPT); return true; }
         catch { return false; }
@@ -129,7 +134,9 @@ function notaDialog() {
             <div class="grid2"><div><label>Jumlah</label><input type="number" inputmode="numeric" min="1" data-f="qty" value="${r.qty}"></div>
             <div><label>Satuan</label>${us ? `<select data-f="uk">${us.map(x => `<option value="${x.k}" ${x.k === u.k ? 'selected' : ''}>${esc(x.name)}${x.n > 1 ? ' (isi ' + x.n + ')' : ''}</option>`).join('')}</select>` : `<input data-f="unitText" value="${esc(r.unitText || 'pcs')}">`}</div></div>
             <div class="grid2"><div><label>Harga beli / ${esc(u.name)}</label><input type="number" inputmode="numeric" min="0" data-f="cost" value="${r.cost || ''}"></div>
-            <div><label>Kedaluwarsa</label><input type="date" data-f="exp" value="${r.exp || ''}"></div></div></div>`;
+            <div><label>Kedaluwarsa</label><input type="date" data-f="exp" value="${r.exp || ''}"></div></div>
+            <label>PPN pada harga ini</label><select data-f="ppn"><option value="incl" ${r.ppnMode === 'add' ? '' : 'selected'}>Sudah termasuk PPN / tanpa PPN</option><option value="add" ${r.ppnMode === 'add' ? 'selected' : ''}>Belum termasuk PPN (tambah ${ppnRate()}%)</option></select>
+            ${r.ppnMode === 'add' && r.cost ? `<p class="muted" style="margin:4px 0 0">Modal yang disimpan: <b>${rp(notaCost(r))}</b> / ${esc(u.name)}</p>` : ''}</div>`;
         }).join('') : '';
         $$('#nl [data-f]', m).forEach(el => {
           el.onchange = () => {
@@ -139,6 +146,7 @@ function notaDialog() {
             else if (f === 'uk') { r.unitText = unitsOf(r.cand).find(x => x.k === el.value).name; r.k = el.value; }
             else if (f === 'qty') r.qty = Math.max(1, Math.round(num(el.value)));
             else if (f === 'cost') r.cost = num(el.value);
+            else if (f === 'ppn') r.ppnMode = el.value;
             else if (f === 'exp') r.exp = el.value || null;
             else if (f === 'unitText') r.unitText = el.value.trim() || 'pcs';
             draw();
@@ -158,12 +166,12 @@ function notaDialog() {
           for (const r of use) {
             let it = r.mode === 'item' ? r.cand : null; const u = notaUnit(r);
             if (!it) {
-              const buy = r.cost || 0;
+              const buy = notaCost(r);
               it = { id: uid(), barcode: r.barcode || '', bcM: '', bcB: '', name: r.name, alias: '', cat: '', uS: u.name, uM: 'pak', midQty: 0, uB: 'dus', bigQty: 0,
                 buy, pS: buy ? Math.ceil(buy * 1.15 / 100) * 100 : 0, pM: 0, pB: 0, min: 0, fav: false, createdAt: now, updatedAt: now };
               await saveItem(it); baru++;
-            } else if (r.cost > 0) { it.buy = Math.round(r.cost / u.n * 100) / 100; await saveItem(it); }
-            evs.push({ id: uid(), ts: now, itemId: it.id, q: r.qty * u.n, exp: r.exp, kind: 'IN', unit: u.name, uq: r.qty, cost: r.cost || 0, src: 'nota' });
+            } else if (r.cost > 0) { it.buy = Math.round(notaCost(r) / u.n * 100) / 100; await saveItem(it); }
+            evs.push({ id: uid(), ts: now, itemId: it.id, q: r.qty * u.n, exp: r.exp, kind: 'IN', unit: u.name, uq: r.qty, cost: notaCost(r), src: 'nota' });
           }
           await addEvents(evs);
           cl(); toast(`Masuk ${evs.length} barang ✅${baru ? ` (${baru} barang baru: cek harga jualnya di menu Produk)` : ''}`, 6000); render();

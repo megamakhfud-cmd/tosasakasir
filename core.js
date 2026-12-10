@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Inti aplikasi: data, hitung stok, cadangan, impor ===== */
-const VERSION_LABEL = 'v49';
+const VERSION_LABEL = 'v50';
 const APP_NAME = 'Tosasa Kasir';
 const APP_VER = '0.1 (Tahap 1)';
 
@@ -207,7 +207,7 @@ async function voidSale(sale) {
 const salesToday = () => { const t0 = new Date(todayStr() + 'T00:00:00').getTime(); return S.sales.filter(s => !s.void && s.ts >= t0); };
 
 /* ---------- Cadangan ---------- */
-const EXTRA_META = ['strukAddr', 'strukPhone', 'strukFoot', 'strukW', 'strukAsk', 'taxMode', 'zakatMode', 'zakatCash', 'zakatNisab', 'expCats', 'consPay', 'consCarry'];
+const EXTRA_META = ['strukAddr', 'strukPhone', 'strukFoot', 'strukW', 'strukAsk', 'taxMode', 'zakatMode', 'zakatCash', 'zakatNisab', 'expCats', 'consPay', 'consCarry', 'ppnRate'];
 async function exportBackup(opt = {}) {
   const [items, events, sales, meta, customers, ledger, returns, purchases] = await Promise.all([getAll('items'), getAll('events'), getAll('sales'), getAll('meta'), getAll('customers'), getAll('ledger'), getAll('returns'), getAll('purchases')]);
   const expenses = await getAll('expenses');
