@@ -11,7 +11,11 @@ ${NOTA_FORMAT}
 Aturan:
 - Baris pertama adalah judul kolom di atas.
 - nama: WAJIB diisi. Ambil nama barang lengkap dari kolom uraian/nama barang di nota, termasuk ukuran/rasa (contoh: Indomie Goreng 85g). JANGAN mengisi nama dengan kode barang. Faktur sering punya dua kolom: kolom kode (angka atau huruf pendek seperti A001 atau 10234) dan kolom nama/uraian. Yang dipakai selalu kolom nama/uraian, bukan kolom kode.
-- Jangan tulis baris total, subtotal, diskon, PPN, ongkos kirim, atau pembulatan. Hanya baris barang.
+- Jangan tulis baris total, subtotal, diskon, PPN, ongkos kirim, atau pembulatan. Hanya baris barang. Catatan potongan di bagian bawah faktur (angka minus) juga bukan barang.
+- Kolom PCODE, kode, atau kode barang adalah kode supplier: bukan nama dan bukan barcode. Kalau faktur tidak mencetak barcode, kolom barcode dikosongkan.
+- Faktur distributor sering memakai kolom jumlah berformat KARTON.LUSIN.SATUAN, contoh 0.4.0 atau 0.0.3. Ubah ke total satuan terkecil: karton x isi per karton + lusin x 12 + satuan. Isi per karton ada di nama barang (angka sebelum X, contoh 48X80G berarti 48 per karton). Tulis jumlah dalam satuan pcs.
+- Untuk faktur seperti itu, harga_beli = angka di kolom Total Rp (sudah termasuk diskon; kalau tidak ada kolom itu pakai Jumlah Rp) dibagi jumlah pcs, dibulatkan ke rupiah. Jangan memakai harga per karton.
+- Contoh faktur karton.lusin.satuan: baris KOPI CONTOH 48X20G, jumlah 0.0.3, Total Rp 12,000 menjadi ;KOPI CONTOH 48X20G;3;pcs;4000; dan baris SABUN CONTOH 384X11ML, jumlah 0.4.0, Total Rp 17,600 menjadi ;SABUN CONTOH 384X11ML;48;pcs;367;
 - barcode: isi HANYA kalau ada angka barcode 8 sampai 13 digit yang tercetak jelas di nota atau terlihat di kemasan. Kode barang pendek dari supplier (contoh A001 atau 10234) BUKAN barcode: kosongkan kolom barcode. Jangan menebak, jangan memotong atau menambah angka.
 - jumlah: angka saja, jumlah yang dibeli dalam satuan di kolom berikutnya.
 - satuan: pcs, bks, btl, pak, dus, slop, renteng, dll sesuai nota.
