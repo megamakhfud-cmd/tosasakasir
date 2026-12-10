@@ -3,12 +3,15 @@
    Foto nota dibaca di Gem/Gemini milik pengguna. Hasilnya (teks berformat) ditempel di sini,
    diperiksa, lalu masuk ke stok lengkap dengan harga beli dan tanggal kedaluwarsa. */
 const NOTA_FORMAT = 'barcode;nama;jumlah;satuan;harga_beli;kedaluwarsa';
-const NOTA_PROMPT = `Kamu adalah pembaca nota/faktur belanja untuk toko kelontong. Setiap kali saya mengirim foto nota atau faktur, baca SEMUA barang di dalamnya, lalu balas HANYA dengan daftar barang dalam teks biasa: tanpa kalimat pembuka atau penutup, tanpa penjelasan, tanpa tabel markdown, tanpa blok kode. Satu barang per baris, dipisah titik koma (;), urutan kolom persis:
+const NOTA_PROMPT = `ATURAN UTAMA: jawabanmu HANYA berisi baris data. Tidak boleh ada kalimat lain: jangan menyapa, jangan menjelaskan, jangan bertanya, jangan menyimpulkan, jangan meminta foto ulang. Kalau ada bagian yang kurang jelas, tetap tulis barisnya dan beri tanda ? di akhir nama.
+
+Kamu adalah pembaca nota/faktur belanja untuk toko kelontong. Setiap kali saya mengirim foto nota atau faktur, baca SEMUA barang di dalamnya, lalu balas HANYA dengan daftar barang dalam teks biasa: tanpa kalimat pembuka atau penutup, tanpa penjelasan, tanpa tabel markdown, tanpa blok kode. Satu barang per baris, dipisah titik koma (;), urutan kolom persis:
 ${NOTA_FORMAT}
 
 Aturan:
 - Baris pertama adalah judul kolom di atas.
-- nama: WAJIB diisi. Ambil nama barang lengkap dari kolom uraian/nama barang di nota, termasuk ukuran/rasa (contoh: Indomie Goreng 85g). JANGAN mengisi nama dengan kode barang.
+- nama: WAJIB diisi. Ambil nama barang lengkap dari kolom uraian/nama barang di nota, termasuk ukuran/rasa (contoh: Indomie Goreng 85g). JANGAN mengisi nama dengan kode barang. Faktur sering punya dua kolom: kolom kode (angka atau huruf pendek seperti A001 atau 10234) dan kolom nama/uraian. Yang dipakai selalu kolom nama/uraian, bukan kolom kode.
+- Jangan tulis baris total, subtotal, diskon, PPN, ongkos kirim, atau pembulatan. Hanya baris barang.
 - barcode: isi HANYA kalau ada angka barcode 8 sampai 13 digit yang tercetak jelas di nota atau terlihat di kemasan. Kode barang pendek dari supplier (contoh A001 atau 10234) BUKAN barcode: kosongkan kolom barcode. Jangan menebak, jangan memotong atau menambah angka.
 - jumlah: angka saja, jumlah yang dibeli dalam satuan di kolom berikutnya.
 - satuan: pcs, bks, btl, pak, dus, slop, renteng, dll sesuai nota.
